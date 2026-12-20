@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a1015">
+<title>TrackSend · Finux</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/studio.mjs"></script>
+<header><b><i>≋</i> TrackSend</b><span>FINUX &nbsp; / &nbsp; FINP</span></header>
+<main>
+<section>
+<div class="meta"><span>01 &nbsp; / &nbsp; STEREO MIX</span><span id="time">0:00 / 0:24</span></div>
+<h1>Frost is Not Pare</h1>
+<p id="desc">Original demo · Glass keys and sub bass · 80 BPM</p>
+<div id="scope"><canvas aria-hidden="true"></canvas><input aria-label="Seek" type="range" id="seek" min="0" max="24" step=".01" value="0"></div>
+<div class="bar"><button id="play">▶ Play</button><button id="reset">Reset demo</button><small>44.1 kHz</small></div>
+</section>
+<div class="decks">
+<label class="deck">A <strong id="an">Glass keys</strong><span>Replace +</span><input id="a" type="file" accept="audio/*"></label>
+<label class="deck">B <strong id="bn">Sub bass</strong><span>Replace +</span><input id="b" type="file" accept="audio/*"></label>
+</div>
+<section>
+<label for="blend">Blend <output id="mix"></output></label>
+<input type="range" id="blend" value="50">
+<label for="tone">EchoReso <output id="amount"></output></label>
+<div class="tones" role="group" aria-label="Tone in Hz">
+<button>Off</button><button>396</button><button>528</button><button>639</button><button>Cycle</button>
+</div>
+<input type="range" aria-label="Tone strength" id="tone" value="20">
+<div class="actions"><button id="save">↓ Save WAV</button><button id="share">Share audio ↗</button></div>
+<p role="status" id="status">Choose two tracks or play the demo. Files stay on this device.</p>
+</section>
+<footer>Up to 5 minutes per track · Both start together. Cycle repeats the three FINP tones. Start at low volume.</footer>
+</main></html>
