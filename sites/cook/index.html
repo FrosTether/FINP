@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1015">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Cook Free by FINP</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./cook.mjs"></script>
+</head>
+<body>
+  <header>
+    <b><i aria-hidden="true">≋</i> Cook</b>
+    <span>FINUX &nbsp; / &nbsp; FINP</span>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="meta">
+        <span>01 &nbsp; / &nbsp; KITCHEN HANDOFF</span>
+        <span>FREE PILOT</span>
+      </div>
+      <h1 id="hero-title">From phone order <span>to pickup.</span></h1>
+      <p>Run a sample ticket from the counter to the kitchen. No sign-in, PIN, or payment.</p>
+      <ol class="handoff" aria-label="Sample handoff">
+        <li><span>Phone</span> order</li>
+        <li><span>Counter</span> ticket</li>
+        <li><span>Kitchen</span> queue</li>
+        <li><span>Pickup</span> handoff</li>
+      </ol>
+    </section>
+
+    <div class="grid">
+      <section class="panel" aria-labelledby="counter">
+        <div class="meta">
+          <span>02 &nbsp; / &nbsp; COUNTER</span>
+          <span id="draft-count">0 items</span>
+        </div>
+        <h2 id="counter">Build a ticket</h2>
+        <p>Select sample items to put on the next order.</p>
+        <div class="menu" id="menu"></div>
+        <div class="chit" id="chit">
+          <p class="chit-kicker">Open ticket</p>
+          <p id="draft" aria-live="polite">No items selected.</p>
+        </div>
+        <div class="actions">
+          <button id="send" type="button" disabled>Send to kitchen</button>
+          <button class="secondary" id="sample" type="button">Try ticket 7</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="kitchen">
+        <div class="meta">
+          <span>03 &nbsp; / &nbsp; KITCHEN</span>
+          <span id="queue-count">0 open</span>
+        </div>
+        <h2 id="kitchen">Manage the queue</h2>
+        <p>Advance the ticket as the work gets done.</p>
+        <div id="queue" aria-live="polite"></div>
+        <button id="reset" class="secondary" type="button" disabled>Reset sample tickets</button>
+      </section>
+    </div>
+
+    <section class="panel guide" aria-labelledby="guide-heading">
+      <div class="meta">
+        <span>04 &nbsp; / &nbsp; SHIFT GUIDE</span>
+        <span>THIS TAB ONLY</span>
+      </div>
+      <h2 id="guide-heading">Ask FrostWAIV</h2>
+      <p>Get help with Cook using built-in lessons. Questions stay in this browser tab.</p>
+      <form id="guide">
+        <label for="question">Your question</label>
+        <div class="ask">
+          <input id="question" maxlength="240" autocomplete="off" placeholder="How do I send a ticket?">
+          <button type="submit">Ask</button>
+        </div>
+      </form>
+      <button id="example" class="secondary" type="button">How do I finish a kitchen ticket?</button>
+      <p id="answer" role="status"></p>
+    </section>
+  </main>
+
+  <footer>Sample data only. Reloading resets this demo. It does not read from or send orders to a restaurant.</footer>
+</body>
+</html>
