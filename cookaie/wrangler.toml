@@ -1,0 +1,18 @@
+name = "cookaie"
+main = "worker.js"
+compatibility_date = "2026-12-17"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# No database_id: Wrangler 4.45+ creates the database on the first deploy and writes the id back here.
+[[d1_databases]]
+binding = "DB"
+database_name = "cookaie-db"
+
+# Step 2 (after the preview works): uncomment to serve the app at cook.finux.tech.
+# [[routes]]
+# pattern = "cook.finux.tech"
+# custom_domain = true

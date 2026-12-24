@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CookAIe · Fare & Square</title>
+<meta name="claude:search" content="Fare & Square is a working kitchen inventory program for restaurants. Staff ring up orders on a register by tapping or speaking, managers import items and menus from Excel or CSV, count stock on a count sheet or from photos with an on-device counter and tap-to-fix markers, log deliveries, waste and sales, close the day, and see usage, food cost, cost per plate and a suggested order, then export Excel or CSV files. Clean white back-office layout with blue buttons, like an inventory or food-cost app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light;--bg:#fff;--ink:#14161a;--mute:#5b6470;--line:#e1e5ea;--card:#f5f7fa;--acc:#0a5cff;--acc2:#0846c4;--red:#c9211b;--redbg:#fde8e7;--amb:#8a5d00;--ambbg:#fff3d1;--ok:#007a46;--okbg:#e3f4ea}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:1240px;margin:0 auto;padding:10px max(16px,3vw);display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.brand{font-weight:800;font-size:21px;display:flex;gap:9px;align-items:center}
+.mark{width:28px;height:28px;border-radius:7px;background:var(--acc);display:grid;place-items:center;flex:none}
+.tabs{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw) 8px;display:flex;gap:4px;overflow-x:auto}
+.tabs button{flex:none;border:0;background:none;border-radius:999px;font-weight:600}
+.tabs button.on{background:var(--acc);color:#fff}
+main{max-width:1240px;margin:0 auto;padding:20px max(16px,3vw) 60px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;font-weight:800}
+h2{font-size:22px;margin:26px 0 10px;line-height:1.2}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 10px;max-width:72ch}
+.mute{color:var(--mute)}.small{font-size:14px}
+button,.btn{font:600 16px/1 Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.pri:hover{background:var(--acc2)}
+button.del{color:var(--red)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{font:16px Figtree,system-ui,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);max-width:100%}
+input[type=number]{width:96px}
+input.w{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:800px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg)}
+.soft{background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.figs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+@media(max-width:900px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fig{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
+.fig b{display:block;font-size:26px;line-height:1.15;font-weight:800}
+.fig.key{background:var(--acc);border-color:var(--acc);color:#fff}.fig.key .mute{color:#dbe6ff}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.un{background:var(--ambbg);color:var(--amb)}.pill.no{background:var(--card);color:var(--mute)}.pill.bad{background:var(--redbg);color:var(--red)}
+.bad{color:var(--red);font-weight:700}
+.list{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto}
+.li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;text-align:left;font-weight:600;min-height:48px;width:100%}
+.li.cur{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.stage{position:relative;border-radius:12px;overflow:hidden;background:#eef1f5;border:1px solid var(--line)}
+.stage canvas{display:block;width:100%;height:auto;touch-action:manipulation;cursor:crosshair}
+.stage .empty{padding:48px 16px;text-align:center;color:var(--mute)}
+.big{font-size:60px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.opts button{min-height:68px;font-size:26px;font-weight:800}
+.opts button.mid{background:var(--acc);border-color:var(--acc);color:#fff}
+.note{font-size:14px;color:var(--mute);background:var(--card);border-radius:10px;padding:10px 12px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;font-weight:600;z-index:20;max-width:calc(100% - 32px)}
+dialog{border:1px solid var(--line);border-radius:14px;max-width:520px;width:calc(100% - 32px);padding:18px}
+dialog::backdrop{background:rgba(20,22,26,.45)}
+video{width:100%;border-radius:10px;background:#000}
+textarea{width:100%;min-height:160px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:10px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center;padding:10px 0 20px}
+@media(max-width:800px){.hero{grid-template-columns:minmax(0,1fr)}}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:800px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.steps div{border-top:4px solid var(--acc);padding-top:10px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+#banner{max-width:1240px;margin:10px auto 0;padding:10px max(16px,3vw);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card)}#banner.err{background:var(--redbg);color:var(--red);font-weight:600}
+summary{min-height:44px;display:flex;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+ <div class="bar">
+  <div class="brand"><span class="mark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M4 8.5l2.6 2.6L12 5" fill="none" stroke="#fff" stroke-width="2"/></svg></span><span id="storeName">CookAIe</span></div>
+  <div class="row"><span id="trialBadge"></span><label for="day" class="small mute">Day</label><input type="date" id="day"></div>
+ </div>
+ <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+</header>
+<main id="main"></main>
+<footer class="small mute" style="max-width:1240px;margin:0 auto;padding:0 max(16px,3vw) 28px">CookAIe by Fare &amp; Square · works offline once loaded · your data stays in this browser until you export or back it up</footer>
+<input type="file" id="fileData" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+<input type="file" id="filePhoto" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileInv" accept=".pdf,.txt,.csv,application/pdf,text/plain,text/csv" hidden>
+<input type="file" id="filePhotoInv" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileMenu" accept=".pdf,.txt,application/pdf,text/plain,image/*" hidden>
+<input type="file" id="fileMenuPhoto" accept="image/*" capture="environment" hidden>
+<dialog id="cam"><h3>Take a photo</h3><video id="vid" playsinline muted></video><div class="row" style="margin-top:12px;justify-content:flex-end"><button id="camCancel">Cancel</button><button class="pri" id="camShot">Take photo</button></div></dialog>
+<dialog id="ask"><h3 id="askT"></h3><p id="askB"></p><div class="row" style="justify-content:flex-end"><button id="askNo">Cancel</button><button class="pri" id="askYes">Confirm</button></div></dialog>
+<script>
+{
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v??'').replace(/[$,\s]/g,''));return isFinite(n)?n:0};
+const r1=n=>Math.round(n*100)/100;
+const fmt=n=>String(r1(n));
+const money=n=>(n<0?'-$':'$')+Math.abs(n).toFixed(2);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'x';
+const KEY='fareSquare.v3',OLD='fareSquare.v2',VER=3;
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),2600)}
+function ask(t,b){return new Promise(res=>{$('askT').textContent=t;$('askB').textContent=b;const d=$('ask');const done=v=>{d.close();res(v)};$('askYes').onclick=()=>done(true);$('askNo').onclick=()=>done(false);d.showModal?d.showModal():res(true)})}
+
+/* ---------- state ---------- */
+const blank=()=>({ver:VER,storeId:'st-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),store:'',items:[],menu:[],days:{},log:[],tax:0,cover:1,ledger:{},maps:{},prep:{items:[],readyAt:null,sound:'voice',lib:[]}});
+const cents=v=>Math.round(num(v)*100);
+const moneyC=c=>money(num(c)/100);
+// Upgrades saved data from older versions. v2 kept prices as dollars and added register orders to sales when they were sent.
+function migrate(s){
+  if(!s||typeof s!=='object'||!Array.isArray(s.items))throw new Error('Not Fare & Square data');
+  if((s.ver||2)<3){
+    for(const m of s.menu||[]){if(m.priceC==null)m.priceC=cents(m.price);delete m.price}
+    for(const D of Object.values(s.days||{})){
+      D.sales=D.sales||{};
+      for(const o of D.orders||[]){
+        for(const l of o.lines||[]){if(l.priceC==null)l.priceC=cents(l.price);delete l.price}
+        if(o.totalC==null)o.totalC=cents(o.total);delete o.total;o.kind=o.kind||'register';
+        // v2 counted the order in the day's sales on send; v3 counts it once, when the kitchen marks it done
+        for(const l of o.lines||[])if(D.sales[l.id]!=null){D.sales[l.id]=Math.max(0,num(D.sales[l.id])-num(l.q));if(!D.sales[l.id])delete D.sales[l.id]}
+        if(o.status==='Done'&&!o.doneAt)o.doneAt=o.t;
+      }
+    }
+    s.ver=3;
+  }
+  const b=blank();for(const D of Object.values(s.days||{})){D.counts=D.counts||{};D.received=D.received||[];D.waste=D.waste||[];D.sales=D.sales||{};D.orders=D.orders||[];D.imports=D.imports||[]}
+  return Object.assign(b,s,{prep:Object.assign(b.prep,s.prep||{}),ledger:s.ledger||{},maps:s.maps||{},storeId:s.storeId||b.storeId});
+}
+let S=blank(),UI={tab:'home',day:today(),cur:null,area:'All',imp:null,countMode:'sheet',ticket:[],heard:'',saveErr:'',note:''};
+let SAVE_LOCK=false;
+function keepCopy(k,raw){try{localStorage.setItem(k,raw);return true}catch(e){SAVE_LOCK=true;return false}}
+(function load(){
+  let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){UI.saveErr='This browser is not letting the page use storage, so nothing will be saved. Private browsing or a blocked site setting can cause this.';return}
+  if(raw){try{S=migrate(JSON.parse(raw))}catch(e){const k=KEY+'.unreadable-'+Date.now();UI.saveErr=keepCopy(k,raw)?'Your saved data could not be read. A copy was kept in this browser so it is not lost. Restore your latest backup to carry on.':'Your saved data could not be read, and saving is paused so it is not overwritten. Restore your latest backup.';}return}
+  const old=localStorage.getItem(OLD);
+  if(old){try{S=migrate(JSON.parse(old));UI.note='Your data was upgraded to this version. The earlier copy is still kept in this browser.'}catch(e){UI.saveErr='Data from the earlier version could not be read. It is still kept in this browser. Restore a backup to carry on.'}}
+})();
+try{const u=JSON.parse(localStorage.getItem(KEY+'.ui')||localStorage.getItem(OLD+'.ui')||'null');if(u)Object.assign(UI,{tab:u.tab||'home',day:u.day||today()})}catch(e){}
+function showBanner(){let b=$('banner');const t=UI.saveErr||UI.note;if(!t){b?.remove();return}if(!b){b=document.createElement('div');b.id='banner';b.setAttribute('role','status');$('main').before(b)}b.className='banner'+(UI.saveErr?' err':'');b.innerHTML=`<span>${esc(t)}</span>${UI.saveErr?'<button data-tab="data">Backups</button>':'<button data-act="hideNote">OK</button>'}`}
+function save(){
+  if(SAVE_LOCK)return showBanner();
+  try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(KEY+'.ui',JSON.stringify({tab:UI.tab,day:UI.day}));if(UI.saveErr&&!/could not be read|not letting/.test(UI.saveErr))UI.saveErr=''}
+  catch(e){const full=e&&(e.name==='QuotaExceededError'||e.name==='NS_ERROR_DOM_QUOTA_REACHED'||e.code===22||e.code===1014);
+    UI.saveErr=full?'This browser is out of storage space, so your latest change is not saved. Save a backup on the Import and export tab, then free up space.':'This browser did not save your latest change. Save a backup so it is not lost.'}
+  showBanner();
+}
+const dayRec=d=>S.days[d]||(S.days[d]={counts:{},received:[],waste:[],sales:{},orders:[],imports:[],closed:false});
+const item=id=>S.items.find(i=>i.id===id);
+const log=(what)=>{S.log.unshift({t:new Date().toISOString(),what});S.log.length=Math.min(S.log.length,300)};
+function uid(base,list){let id=slug(base),i=2;while(list.some(x=>x.id===id))id=slug(base)+'-'+i++;return id}
+const fnv=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')};
+const ledgerKey=(source,ext)=>S.storeId+'|'+String(source).toLowerCase().trim()+'|'+String(ext).trim();
+
+/* ---------- math ---------- */
+function prevCount(id,d){let best=null;for(const k of Object.keys(S.days))if(k<d&&S.days[k].counts?.[id]!=null&&(!best||k>best))best=k;return best?{day:best,n:S.days[best].counts[id].n}:null}
+const recipeQty=(dishId,itemId)=>{const m=S.menu.find(x=>x.id===dishId);return m?m.recipe.filter(r=>r.item===itemId).reduce((s,r)=>s+num(r.qty),0):0};
+// Dishes sold on a day, from each source once: typed by hand, finished orders, imported sales reports.
+// revenue:true leaves out refunded orders (the food was still used, so usage keeps them).
+function soldMap(d,revenue){const D=S.days[d],out={};if(!D)return out;const add=(id,q)=>{out[id]=(out[id]||0)+num(q)};
+  for(const[k,v]of Object.entries(D.sales||{}))add(k,v);
+  for(const o of D.orders||[])if(o.status==='Done'&&!(revenue&&o.refunded))for(const l of o.lines)if(l.id)add(l.id,l.q);
+  for(const b of D.imports||[])for(const[k,v]of Object.entries(b.lines||{}))add(k,v);
+  for(const k of Object.keys(out))if(out[k]<0)out[k]=0;return out}
+function expected(id,d){const sold=soldMap(d);return Object.entries(sold).reduce((a,[dish,q])=>a+q*recipeQty(dish,id),0)}
+function sumBy(arr,id){return (arr||[]).filter(x=>x.item===id).reduce((a,x)=>a+num(x.qty),0)}
+function lineFor(it,d){
+  const D=S.days[d]||{counts:{},received:[],waste:[],sales:{}};
+  const end=D.counts?.[it.id]?.n, prev=prevCount(it.id,d), recv=sumBy(D.received,it.id), w=sumBy(D.waste,it.id), ex=expected(it.id,d);
+  const has=end!=null&&prev!=null, used=has?prev.n+recv-end:null, unacc=has?used-ex-w:null;
+  return{it,end,prev,recv,w,ex,used,unacc,cost:has?used*num(it.cost):null};
+}
+function avgUse(it,d){const ks=Object.keys(S.days).filter(k=>k<=d).sort().slice(-8);const u=ks.map(k=>lineFor(it,k).used).filter(v=>v!=null&&v>=0);if(u.length)return u.reduce((a,b)=>a+b,0)/u.length;return expected(it.id,d)}
+// Latest trusted count on or before day d
+function lastCount(id,d){let best=null;for(const k of Object.keys(S.days)){if(k>d)continue;const c=S.days[k].counts?.[id];if(c==null||c.unsure)continue;if(!best||k>best.day)best={day:k,n:num(c.n),t:c.t?Date.parse(c.t):null}}return best}
+// Live stock: the latest count, then only movements after it. A count is treated as the end of its day,
+// so untimed entries on the count's own day (hand-typed or imported sales, older entries) are before it.
+function liveStock(it,d){const L=lastCount(it.id,d);if(!L)return null;let n=L.n,moved=false;
+  const after=(k,t)=>k>L.day||(k===L.day&&t!=null&&L.t!=null&&t>L.t);
+  for(const k of Object.keys(S.days)){if(k<L.day||k>d)continue;const D=S.days[k];
+    for(const r of D.received||[])if(r.item===it.id&&after(k,r.t?Date.parse(r.t):null)){n+=num(r.qty);moved=true}
+    for(const w of D.waste||[])if(w.item===it.id&&after(k,w.t?Date.parse(w.t):null)){n-=num(w.qty);moved=true}
+    for(const o of D.orders||[]){if(o.status!=='Done')continue;if(!after(k,Date.parse(o.doneAt||o.t)))continue;for(const l of o.lines){const q=num(l.q)*recipeQty(l.id,it.id);if(q){n-=q;moved=true}}}
+    if(k>L.day){const src=[D.sales||{},...(D.imports||[]).map(b=>b.lines||{})];for(const m of src)for(const[id,q]of Object.entries(m)){const u=num(q)*recipeQty(id,it.id);if(u){n-=u;moved=true}}}}
+  const when=L.day===d?'today':L.day;return{n,src:moved?`counted ${when}, plus deliveries, minus sales and waste since`:`counted ${when}`}}
+function orderFor(it,d){const L=lineFor(it,d);const live=L.end!=null?null:liveStock(it,d);const onHand=L.end!=null?L.end:(live?live.n:null);if(onHand==null)return null;const cover=Math.max(0,num(S.cover??1));const need=num(it.par)+avgUse(it,d)*cover-onHand;const cs=Math.max(1,num(it.caseSize)||1);const cases=need>0?Math.ceil(need/cs-1e-9):0;return{onHand,cases,units:cases*cs,cost:cases*cs*num(it.cost)}}
+function plateCost(m){return m.recipe.reduce((a,r)=>{const it=item(r.item);return a+(it?num(r.qty)*num(it.cost):0)},0)}
+function report(d){
+  const lines=S.items.map(it=>lineFor(it,d)),sold=soldMap(d,true);
+  const cogs=lines.reduce((a,l)=>a+(l.cost||0),0),salesC=S.menu.reduce((a,m)=>a+num(m.priceC)*num(sold[m.id]),0),sales=salesC/100;
+  const waste=lines.reduce((a,l)=>a+l.w*num(l.it.cost),0),unacc=lines.reduce((a,l)=>a+Math.max(0,l.unacc||0)*num(l.it.cost),0);
+  return{lines,cogs,sales,salesC,waste,unacc,fc:sales?cogs/sales*100:null,complete:lines.filter(l=>l.used!=null).length};
+}
+
+/* ---------- XLSX / CSV ---------- */
+async function unzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf),td=new TextDecoder();let e=buf.byteLength-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--; if(e<0)throw new Error('Not an Excel (.xlsx) file');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};
+  for(let i=0;i<n;i++){
+    if(dv.getUint32(p,true)!==0x02014b50)throw new Error('Damaged Excel file');
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl));const start=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);
+    files[name]={method,data:u8.subarray(start,start+csize)};p+=46+nl+xl+cl;
+  }
+  return files;
+}
+async function inflate(f){if(!f)return null;if(f.method===0)return new TextDecoder().decode(f.data);if(typeof DecompressionStream==='undefined')throw new Error('This browser cannot open .xlsx files; save as .csv instead');const s=new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return await new Response(s).text()}
+const xml=t=>new DOMParser().parseFromString(t,'application/xml');
+const tags=(el,n)=>Array.from(el.getElementsByTagName(n));
+function colIdx(ref){let c=0;for(const ch of ref.replace(/[0-9]/g,''))c=c*26+ch.charCodeAt(0)-64;return c-1}
+async function readXlsx(buf){
+  const z=await unzip(buf);
+  const ss=z['xl/sharedStrings.xml']?tags(xml(await inflate(z['xl/sharedStrings.xml'])),'si').map(si=>tags(si,'t').map(t=>t.textContent).join('')):[];
+  let sheetPath=null;
+  try{const wb=xml(await inflate(z['xl/workbook.xml']));const first=tags(wb,'sheet')[0];const rid=first.getAttribute('r:id')||first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+    const rels=xml(await inflate(z['xl/_rels/workbook.xml.rels']));const rel=tags(rels,'Relationship').find(r=>r.getAttribute('Id')===rid);let t=rel.getAttribute('Target');sheetPath=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')}catch(e){}
+  if(!sheetPath||!z[sheetPath])sheetPath=Object.keys(z).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
+  if(!sheetPath)throw new Error('No sheet found in this file');
+  const doc=xml(await inflate(z[sheetPath]));const rows=[];
+  for(const r of tags(doc,'row')){const out=[];for(const c of tags(r,'c')){const ref=c.getAttribute('r');const i=ref?colIdx(ref):out.length;const t=c.getAttribute('t');const v=tags(c,'v')[0]?.textContent??'';let val;
+      if(t==='s')val=ss[+v]??'';else if(t==='inlineStr')val=tags(c,'t').map(x=>x.textContent).join('');else if(t==='b')val=v==='1'?'TRUE':'FALSE';else val=v;out[i]=val}
+    rows.push(Array.from(out,x=>x??''))}
+  return rows;
+}
+function readCsv(t){const rows=[];let row=[],f='',q=false;t=t.replace(/^\uFEFF/,'');
+  for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>String(x).trim()!==''))}
+const csvOut=rows=>rows.map(r=>r.map(v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n');
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zip(files){const te=new TextEncoder(),parts=[],cd=[];let off=0;
+  for(const[name,str]of files){const nb=te.encode(name),data=te.encode(str),crc=crc32(data);
+    const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);lh.setUint16(10,0,true);lh.setUint16(12,0x21,true);lh.setUint32(14,crc,true);lh.setUint32(18,data.length,true);lh.setUint32(22,data.length,true);lh.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(lh.buffer),nb,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+    cd.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+data.length}
+  const cdSize=cd.reduce((a,b)=>a+b.length,0),end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cd,new Uint8Array(end.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+function colName(i){let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+function writeXlsx(sheets){
+  const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const files=[['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+   ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+   ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${NS}" xmlns:r="${R}"><sheets>${sheets.map((s,i)=>`<sheet name="${xe(s.name.slice(0,31))}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+   ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}</Relationships>`]];
+  sheets.forEach((s,i)=>files.push([`xl/worksheets/sheet${i+1}.xml`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${NS}"><sheetData>${s.rows.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>{const ref=colName(ci)+(ri+1);return typeof v==='number'&&isFinite(v)?`<c r="${ref}"><v>${v}</v></c>`:`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xe(v??'')}</t></is></c>`}).join('')}</row>`).join('')}</sheetData></worksheet>`]));
+  return zip(files);
+}
+let downloads=null;window.claude?.use?.('downloads').then(d=>{downloads=d}).catch(()=>{});
+async function saveFile(name,blob,textForCopy){
+  try{if(downloads){await downloads.save({filename:name,data:blob});toast('Saved '+name);return}}catch(e){if(e&&/declin|cancel/i.test(e.message||e.code||''))return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}catch(e){}
+  if(textForCopy!=null){UI.copy={name,text:textForCopy};render()}else toast('If nothing downloaded, this view blocks downloads. Open the app on its own site to save files.')
+}
+
+/* ---------- import ---------- */
+const KIND={
+ items:{label:'Stock items',cols:{name:/^(item|name|product|stock item|description)/i,unit:/unit|uom/i,caseSize:/case|pack/i,cost:/cost|price/i,par:/^par/i,reorder:/reorder|min/i,area:/area|location|storage|zone/i}},
+ menu:{label:'Menu and recipes',cols:{dish:/dish|menu/i,price:/price/i,ingredient:/ingredient|component|stock|item/i,qty:/amount|qty|quantity|portion|uses/i,category:/categ|section|group/i}},
+ counts:{label:'Counts for the selected day',cols:{name:/item|name|product/i,count:/count|on ?hand|qty|quantity/i}},
+ sales:{label:'Sales report (totals by dish)',cols:{dish:/dish|menu|item|name/i,sold:/sold|qty|quantity|count/i,date:/^(date|day|business ?date|sales ?date)/i}}
+};
+function guessKind(h){const s=h.join(' ').toLowerCase();if(/ingredient|recipe|component/.test(s))return'menu';if(/sold/.test(s))return'sales';if(/par|cost|unit|case/.test(s))return'items';if(/count|on hand/.test(s))return'counts';return'items'}
+function mapCols(kind,h){const m={},used=new Set();for(const[k,re]of Object.entries(KIND[kind].cols)){const i=h.findIndex((x,j)=>!used.has(j)&&re.test(String(x).trim()));if(i>=0){m[k]=i;used.add(i)}}return m}
+async function loadFile(f){
+  try{let rows;if(/\.xlsx$/i.test(f.name))rows=await readXlsx(await f.arrayBuffer());else if(/\.csv$/i.test(f.name)||f.type.includes('csv'))rows=readCsv(await f.text());else throw new Error('Use an .xlsx or .csv file');
+    rows=rows.filter(r=>r.some(x=>String(x).trim()));if(rows.length<2)throw new Error('The file needs a header row and at least one data row');
+    const h=rows[0].map(x=>String(x).trim()),kind=guessKind(h);UI.imp={name:f.name,rows,h,kind,map:mapCols(kind,h)};UI.tab='data';render()}
+  catch(e){toast(e.message||'Could not read that file')}
+}
+function applyImport(){
+  if(UI.imp.kind==='sales')return prepareSales();
+  const I=UI.imp,m=I.map,rows=I.rows.slice(1),cell=(r,k)=>m[k]!=null?String(r[m[k]]??'').trim():'';let n=0,skipped=0;
+  if(I.kind==='items'){if(m.name==null)return toast('Pick which column has the item name');
+    for(const r of rows){const name=cell(r,'name');if(!name){skipped++;continue}let it=S.items.find(x=>x.name.toLowerCase()===name.toLowerCase());
+      if(!it){it={id:uid(name,S.items),name,unit:'each',caseSize:1,cost:0,par:0,reorder:0,area:''};S.items.push(it)}
+      if(m.unit!=null&&cell(r,'unit'))it.unit=cell(r,'unit');for(const k of['caseSize','cost','par','reorder'])if(m[k]!=null&&cell(r,k)!=='')it[k]=num(cell(r,k));if(m.area!=null)it.area=cell(r,'area');n++}}
+  if(I.kind==='menu'){if(m.dish==null)return toast('Pick which column has the dish name');let last=null;
+    for(const r of rows){const dn=cell(r,'dish')||last;if(!dn){skipped++;continue}last=dn;let d=S.menu.find(x=>x.name.toLowerCase()===dn.toLowerCase());
+      if(!d){d={id:uid(dn,S.menu),name:dn,priceC:0,recipe:[]};S.menu.push(d);n++}
+      if(m.price!=null&&cell(r,'price')!=='')d.priceC=cents(cell(r,'price'));if(m.category!=null&&cell(r,'category'))d.category=cell(r,'category');
+      const ing=cell(r,'ingredient');if(ing){let it=S.items.find(x=>x.name.toLowerCase()===ing.toLowerCase());if(!it){it={id:uid(ing,S.items),name:ing,unit:'each',caseSize:1,cost:0,par:0,reorder:0,area:''};S.items.push(it)}
+        const ex=d.recipe.find(x=>x.item===it.id);const q=m.qty!=null?num(cell(r,'qty')):1;if(ex)ex.qty=q;else d.recipe.push({item:it.id,qty:q})}}}
+  if(I.kind==='counts'){const D=dayRec(UI.day);if(D.closed)return toast('This day is closed');if(m.name==null||m.count==null)return toast('Pick the item and count columns');
+    for(const r of rows){const name=cell(r,'name');const it=S.items.find(x=>x.name.toLowerCase()===name.toLowerCase());if(!it||cell(r,'count')===''){skipped++;continue}D.counts[it.id]={n:num(cell(r,'count')),t:new Date().toISOString(),src:'import'};n++}}
+  if(I.kind==='sales'){const D=dayRec(UI.day);if(m.dish==null||m.sold==null)return toast('Pick the dish and sold columns');
+    for(const r of rows){const dn=cell(r,'dish');const d=S.menu.find(x=>x.name.toLowerCase()===dn.toLowerCase());if(!d){skipped++;continue}D.sales[d.id]=num(cell(r,'sold'));n++}}
+  log(`Imported ${n} ${KIND[I.kind].label.toLowerCase()} from ${I.name}${skipped?`, skipped ${skipped}`:''}`);save();UI.imp=null;render();toast(`Imported ${n} rows${skipped?`, skipped ${skipped} that didn't match`:''}`);
+}
+
+/* ---------- matching names to dishes and items ---------- */
+const normName=s=>String(s??'').toLowerCase().replace(/'/g,'').replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(sing).join(' ');
+function scoreMenu(rest){const joined=rest.join(''),out=[];
+  for(const m of S.menu){
+    const mt=m.name.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(x=>x&&!/^\d+$/.test(x)&&!['pc','the','of','and'].includes(x)).map(sing);if(!mt.length)continue;
+    const hit=mt.filter(x=>rest.includes(x)).length,mj=mt.join('');
+    const sc=mj===joined?3:joined.includes(mj)?2:hit?hit/mt.length+hit*0.01:0;
+    if(sc>0)out.push({m,sc})}
+  return out.sort((a,b)=>b.sc-a.sc)}
+// how: saved (approved earlier for this source), exact, check (best guess, needs a look), none
+function matchDish(name,source){const n=normName(name),saved=S.maps[source]?.[n];
+  if(saved==='-')return{id:'-',how:'saved'};if(saved&&S.menu.some(m=>m.id===saved))return{id:saved,how:'saved'};
+  const ex=S.menu.find(m=>normName(m.name)===n);if(ex)return{id:ex.id,how:'exact'};
+  const rest=n.split(' ').filter(w=>w&&!FILL.has(w)),sc=scoreMenu(rest);
+  if(!sc.length)return{id:'',how:'none'};return{id:sc[0].m.id,how:'check',alt:sc[1]&&sc[1].sc>=sc[0].sc*0.8?sc[1].m.id:null}}
+function matchItem(name,source){const n=normName(name),saved=S.maps[source]?.[n];
+  if(saved==='-')return{id:'-',how:'saved'};if(saved&&item(saved))return{id:saved,how:'saved'};
+  const ex=S.items.find(i=>normName(i.name)===n);if(ex)return{id:ex.id,how:'exact'};
+  const toks=n.split(' ');let best=null,bs=0;
+  for(const it of S.items){const t=normName(it.name).split(' ');const hit=t.filter(x=>toks.includes(x)).length;const sc=hit?hit/Math.max(t.length,toks.length):0;if(sc>bs){bs=sc;best=it}}
+  return best&&bs>=0.34?{id:best.id,how:'check'}:{id:'',how:'none'}}
+function remember(source,rows){S.maps[source]=S.maps[source]||{};for(const r of rows)if(r.pick&&r.how!=='exact')S.maps[source][normName(r.name)]=r.pick}
+
+/* ---------- order adapter: pasted or emailed order text ---------- */
+// Output shape: {source, externalId, lines:[{name, qty, price}], total, mods} with price and total in cents.
+const ORDER_SKIP=/^(sub ?total|total|tax|tip|gratuity|delivery|service|fee|fees|discount|promo|coupon|balance|amount|paid|payment|card|visa|mastercard|amex|cash|change|customer|guest|name|phone|tel|email|address|deliver(y)? to|pick ?up|pickup|date|time|placed|thank|server|table|items?|qty|quantity|price|description)\b/i;
+function adaptPastedOrder(text,source,extId){
+  const raw=String(text||'').replace(/\r/g,'').trim(),out={source:String(source||'Pasted').trim()||'Pasted',externalId:String(extId||'').trim(),lines:[],total:null,notes:[]};
+  if(!raw)return out;
+  let lines=raw.split('\n').map(s=>s.replace(/\t/g,' ').trim()).filter(Boolean);
+  if(lines.length===1&&!/\$|\d+\.\d{2}/.test(lines[0]))lines=lines[0].split(/,|\band\b|\bplus\b|&|\balso\b/).map(s=>s.trim()).filter(Boolean);
+  for(const ln of lines){
+    const idm=ln.match(/\b(?:order|ticket|check|confirmation|receipt)\s*(?:no\.?|number|num|id)?\s*[:#]?\s*#?\s*([A-Za-z0-9][A-Za-z0-9-]{2,})/i);
+    if(idm&&/\d/.test(idm[1])&&!/^\s*\d+\s*[x×]?\s+[a-z]/i.test(ln)){if(!out.externalId)out.externalId=idm[1];continue}
+    if(/^[-+*•>]|^(add|no|extra|sub|without|with|side of|light|easy)\b/i.test(ln)&&out.lines.length){out.lines[out.lines.length-1].mods.push(ln.replace(/^[-+*•>]\s*/,''));continue}
+    if(ORDER_SKIP.test(ln)){const t=ln.match(/^total\b[^0-9-]*\$?\s*(-?\d+(?:[.,]\d{2}))/i);if(t)out.total=cents(t[1].replace(',','.'));continue}
+    let s=ln,qty=null,price=null;
+    s=s.replace(/\s*\$?\s*(-?\d{1,5}[.,]\d{2})\s*$/,(_,p)=>{price=cents(p.replace(',','.'));return''});
+    s=s.replace(/^\(?(\d{1,3})\)?\s*[x×]?\s+(?=\D)/i,(_,q)=>{qty=+q;return''});
+    if(qty==null)s=s.replace(/\s+[x×]\s*(\d{1,3})\s*$/i,(_,q)=>{qty=+q;return''});
+    if(qty==null)s=s.replace(/\bqty\s*[:=]?\s*(\d{1,3})\b/i,(_,q)=>{qty=+q;return''});
+    if(qty==null){const w=s.toLowerCase().match(/^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen)\s+/);if(w){qty=WORDN[w[1]];s=s.slice(w[0].length)}}
+    const name=s.replace(/^[-–—:.,\s]+|[-–—:.,\s]+$/g,'').replace(/\s+/g,' ');
+    if(name.length<2||!/[a-z]/i.test(name)){out.notes.push(ln);continue}
+    const q=qty==null?1:qty;
+    out.lines.push({name,qty:q,price:price==null?null:Math.round(price/Math.max(1,q)),lineTotal:price,mods:[],raw:ln})}
+  return out}
+function readPasted(){const text=$('poText')?.value||'',src=($('poSrc')?.value||'').trim()||'Pasted',ext=($('poId')?.value||'').trim();
+  if(!text.trim())return toast('Paste the order text first');if(!S.menu.length)return toast('Add your menu first, so lines can be matched to dishes');
+  const A=adaptPastedOrder(text,src,ext);if(!A.lines.length)return toast('No order lines found in that text');
+  const rows=A.lines.map(l=>{const m=matchDish(l.name,'order:'+A.source.toLowerCase());return{...l,pick:m.id,how:m.how,alt:m.alt}});
+  UI.po={source:A.source,externalId:A.externalId,autoId:A.externalId?'':'text-'+fnv(normName(text)),total:A.total,notes:A.notes,rows,keep:true};render()}
+function commitPasted(mode){const P=UI.po;if(!P)return;
+  const ext=P.externalId||P.autoId,key=ledgerKey('order:'+P.source,ext),prior=S.ledger[key];
+  if(prior)return toast(`This order was already added on ${prior.day} (${prior.what}). It was not added again. If it really is a new order, type its order number.`);
+  if(P.rows.some(r=>r.pick===''))return toast('Pick a dish, or Skip, for every line');
+  if(P.rows.some(r=>!(Number.isInteger(r.qty)&&r.qty>0&&r.qty<1000)))return toast('Each quantity must be a whole number from 1 to 999');
+  const use=P.rows.filter(r=>r.pick&&r.pick!=='-');if(!use.length)return toast('Every line is set to Skip, so there is nothing to add');
+  const D=dayRec(UI.day);if(D.closed)return toast('This day is closed. Reopen it on the Day log tab first.');
+  if(P.keep)remember('order:'+P.source.toLowerCase(),P.rows);
+  const dish=id=>S.menu.find(m=>m.id===id),now=new Date().toISOString(),no=(D.orders.length?Math.max(...D.orders.map(o=>o.no)):0)+1;
+  const lines=use.map(r=>({id:r.pick,name:dish(r.pick).name,q:r.qty,priceC:num(dish(r.pick).priceC),extName:r.name,extPriceC:r.price,mods:r.mods}));
+  const sub=lines.reduce((a,l)=>a+l.priceC*l.q,0);
+  D.orders.push({no,kind:'pasted',source:P.source,externalId:ext,lines,totalC:sub+Math.round(sub*num(S.tax)/100),extTotalC:P.total,t:now,status:mode==='sale'?'Done':'New',doneAt:mode==='sale'?now:null});
+  S.ledger[key]={t:now,day:UI.day,what:'order #'+no};
+  log(`${mode==='sale'?'Recorded sale':'Sent to kitchen'} #${no} from ${P.source}${P.externalId?' ('+P.externalId+')':''}: ${lines.map(l=>l.q+' '+l.name).join(', ')}`);
+  UI.po=null;render();toast(mode==='sale'?`Order #${no} recorded as a sale`:`Order #${no} sent to the kitchen`)}
+
+/* ---------- sales report adapter (CSV or Excel, totals not single orders) ---------- */
+function parseDay(v){if(v==null||v==='')return null;const s=String(v).trim();let m;
+  if(/^\d{5}(\.\d+)?$/.test(s)){const d=new Date(Date.UTC(1899,11,30)+Math.floor(+s)*864e5);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`}
+  if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${pad(+m[1])}-${pad(+m[2])}`}
+  return null}
+function prepareSales(){const I=UI.imp,m=I.map,rows=I.rows.slice(1),cell=(r,k)=>m[k]!=null?String(r[m[k]]??'').trim():'';
+  if(m.dish==null||m.sold==null)return toast('Pick the dish and sold columns');
+  const byDay={},names={};let bad=0,undated=0;
+  for(const r of rows){const dn=cell(r,'dish'),q=num(cell(r,'sold'));if(!dn||!isFinite(q)||cell(r,'sold')===''){bad++;continue}
+    let d=m.date!=null?parseDay(r[m.date]):null;if(!d){d=UI.day;if(m.date!=null)undated++}
+    (byDay[d]=byDay[d]||{})[dn]=(byDay[d][dn]||0)+q;names[dn]=(names[dn]||0)+q}
+  const content=fnv(JSON.stringify(byDay)),ref=(I.ref||'').trim();
+  const nrows=Object.entries(names).map(([name,qty])=>{const mm=matchDish(name,'csv-sales');return{name,qty,pick:mm.id,how:mm.how}});
+  UI.sr={file:I.name,ref,content,byDay,rows:nrows,bad,undated,replace:false,both:false,keep:true};UI.imp=null;render()}
+function salesChecks(R){const days=Object.keys(R.byDay).sort(),dup=S.ledger[ledgerKey('csv-sales','content-'+R.content)]||(R.ref&&S.ledger[ledgerKey('csv-sales',R.ref)]);
+  const overlap=days.filter(d=>(S.days[d]?.imports||[]).length),other=days.filter(d=>{const D=S.days[d];return D&&(Object.keys(D.sales||{}).length||(D.orders||[]).some(o=>o.status==='Done'))});
+  return{days,dup,overlap,other}}
+function commitSales(){const R=UI.sr;if(!R)return;const C=salesChecks(R);
+  if(C.dup)return toast(`This sales report was already imported on ${C.dup.day}. It was not added again.`);
+  if(R.rows.some(r=>r.pick===''))return toast('Pick a dish, or Skip, for every name');
+  if(C.overlap.length&&!R.replace)return toast('Some days already have an imported sales report. Tick "Replace" to swap them, or cancel.');
+  if(C.other.length&&!R.both)return toast('Some days already have sales in Fare & Square. Tick the box to count both, or cancel.');
+  if(R.keep)remember('csv-sales',R.rows);
+  const pick={};for(const r of R.rows)pick[r.name]=r.pick;const now=new Date().toISOString(),id=R.ref||'file-'+R.content;let n=0;
+  for(const d of C.days){const D=dayRec(d);if(R.replace&&D.imports.length){for(const b of D.imports)if(b.key)delete S.ledger[b.key];D.imports=[]}
+    const lines={};for(const[name,q]of Object.entries(R.byDay[d])){const p=pick[name];if(!p||p==='-')continue;lines[p]=(lines[p]||0)+q;n++}
+    D.imports.push({id,file:R.file,t:now,lines,key:ledgerKey('csv-sales','content-'+R.content),refKey:R.ref?ledgerKey('csv-sales',R.ref):null})}
+  const rec={t:now,day:C.days.length>1?C.days[0]+' to '+C.days[C.days.length-1]:C.days[0],what:'sales report '+R.file};
+  S.ledger[ledgerKey('csv-sales','content-'+R.content)]=rec;if(R.ref)S.ledger[ledgerKey('csv-sales',R.ref)]=rec;
+  log(`Imported sales report ${R.file} for ${rec.day}: ${n} dish totals`);UI.sr=null;render();toast(`Imported sales for ${C.days.length} day${C.days.length>1?'s':''}. They do not go to the kitchen screen.`)}
+function removeImport(d,i){const D=S.days[d];const b=D?.imports?.[i];if(!b)return;D.imports.splice(i,1);
+  const still=Object.values(S.days).some(x=>(x.imports||[]).some(y=>y.key===b.key));if(!still){delete S.ledger[b.key];if(b.refKey)delete S.ledger[b.refKey]}
+  log(`Removed imported sales report ${b.file} from ${d}`)}
+
+/* ---------- delivery invoices: pasted text or a text PDF ---------- */
+const UNIT='cs|case|cases|lb|lbs|#|kg|kgs|oz|gal|gals|gallon|gallons|qt|qts|quart|quarts|pt|pts|ea|each|bag|bags|bx|box|boxes|ct|dz|doz|pc|pcs|pk|pack|packs|bunch|bunches|tray|sheet|sheets|sl|slice|slices';
+const UNIT_RE=new RegExp(`(^|\\s)(\\d+(?:\\.\\d+)?)\\s*(${UNIT})(?=\\s|$|\\.)`,'i');
+const normUnit=u=>{u=u.toLowerCase();if(u==='#'||u.startsWith('lb'))return'lb';if(u.startsWith('gal'))return'gal';if(u==='cs'||u.startsWith('case'))return'cs';if(u.startsWith('q'))return'qt';if(u==='ea'||u==='each')return'ea';if(u.startsWith('b')&&u!=='bunch'&&u!=='bunches'&&!u.startsWith('bag'))return'box';if(u.startsWith('bag'))return'bag';if(u.startsWith('pk')||u.startsWith('pack'))return'pk';if(u.startsWith('doz')||u==='dz')return'doz';if(u.startsWith('sl'))return'slice';if(u.startsWith('sheet'))return'sheet';if(u.startsWith('bunch'))return'bunch';return u};
+const INV_SKIP=/^(sub ?total|total|tax|vat|gst|tip|balance|amount|change|invoice|inv|date|page|tel|phone|fax|thank|cash|visa|mastercard|debit|credit|payment|terms|due|po|p\.o\.|account|acct|ship|bill|sold to|vendor|supplier|from|remit|customer|route|driver|signature|received by|qty|quantity|item|description|price|ext|extended|unit)\b/i;
+function adaptInvoice(text){const lines=String(text||'').replace(/\r/g,'').replace(/(\d)\s*[1Il|]bs?\b/g,'$1 lb').replace(/(\d)\s*c[s5S]\b/g,'$1 cs').replace(/(\d)\s*e[aA]\b/g,'$1 ea').split('\n').map(s=>s.replace(/[\t·|]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+  const out={vendor:'',invoiceNo:'',lines:[]};
+  for(const ln of lines){
+    let m=ln.match(/^(?:vendor|supplier|from|sold by)\s*[:\-]\s*(.+)$/i);if(m){out.vendor=m[1].trim();continue}
+    m=ln.match(/\binv(?:oice)?\s*(?:no\.?|number|#)?\s*[:#]?\s*([A-Za-z0-9-]*\d[A-Za-z0-9-]*)/i);if(m&&!UNIT_RE.test(ln)){if(!out.invoiceNo)out.invoiceNo=m[1];continue}
+    if(INV_SKIP.test(ln)&&!UNIT_RE.test(ln))continue;
+    if(/^\$?\d+[.,]\d{2}$/.test(ln)||/^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(ln))continue;
+    let s=ln,qty=null,unit='';
+    s=s.replace(/(\s+\$?-?\d{1,6}[.,]\d{2}){1,3}\s*$/,'');
+    const lead=s.match(new RegExp(`^(\\d+(?:\\.\\d+)?)\\s*(${UNIT})(?=\\s)`,'i'));
+    if(lead){qty=num(lead[1]);unit=normUnit(lead[2]);s=s.slice(lead[0].length)}
+    else if(/^\(?\d+(?:\.\d+)?\)?\s+[A-Za-z]/.test(s)){s=s.replace(/^\(?(\d+(?:\.\d+)?)\)?\s+/,(_,n)=>{qty=num(n);return''})}
+    else s=s.replace(UNIT_RE,(full,lead2,n,u)=>{if(qty==null){qty=num(n);unit=normUnit(u)}return lead2});
+    if(qty==null)continue;
+    const name=s.replace(/^[-–—:.,#\s]+|[-–—:.,\s]+$/g,'').replace(/^\d{3,}\s+/,'').trim();if(name.length<2||!/[a-z]/i.test(name))continue;
+    out.lines.push({name,qty,unit,raw:ln})}
+  return out}
+function readInvoiceText(text,file){const A=adaptInvoice(text);if(!A.lines.length)return toast(file?'No delivery lines found in that file':'No delivery lines found. Each line needs an amount, like "4 cs Chicken thigh"');
+  const rows=A.lines.map(l=>{const m=matchItem(l.name,'invoice');const it=m.id&&m.id!=='-'?item(m.id):null;return{...l,pick:m.id,how:m.how,units:it?invUnits(l,it):l.qty}});
+  UI.inv={vendor:A.vendor,invoiceNo:A.invoiceNo,autoId:'text-'+fnv(normName(text)),file:file||'',rows,keep:true};UI.tab='day';render()}
+function invUnits(l,it){const cs=num(it.caseSize)||1;return l.unit==='cs'&&cs>1&&!/^c/i.test(it.unit||'')?r1(l.qty*cs):l.qty}
+function commitInvoice(){const V=UI.inv;if(!V)return;const D=dayRec(UI.day);if(D.closed)return toast('This day is closed. Reopen it first.');
+  const ext=V.invoiceNo||V.autoId,key=ledgerKey('invoice:'+(V.vendor||'any').toLowerCase(),ext),prior=S.ledger[key];
+  if(prior)return toast(`This invoice was already logged on ${prior.day}. It was not added again.`);
+  if(V.rows.some(r=>r.pick===''))return toast('Pick an item, or Skip, for every line');
+  const use=V.rows.filter(r=>r.pick&&r.pick!=='-');if(!use.length)return toast('Every line is set to Skip');
+  if(use.some(r=>!(num(r.units)>0)))return toast('Each line needs units above zero');
+  if(V.keep)remember('invoice',V.rows);const now=new Date().toISOString();
+  for(const r of use)D.received.push({item:r.pick,qty:num(r.units),t:now,ref:ext});
+  S.ledger[key]={t:now,day:UI.day,what:'invoice '+ext};log(`Logged delivery${V.vendor?' from '+V.vendor:''}${V.invoiceNo?' (invoice '+V.invoiceNo+')':''}: ${use.length} lines`);
+  UI.inv=null;render();toast(`Added ${use.length} delivery lines`)}
+
+/* ---------- our own PDF text reader (no library). Works on PDFs that hold text, not scans. ---------- */
+async function pdfText(buf){const u=new Uint8Array(buf),lat=new TextDecoder('latin1');const src=lat.decode(u);
+  if(!src.startsWith('%PDF'))throw new Error('That file is not a PDF');
+  const inflate=async(bytes)=>{for(const f of['deflate','deflate-raw']){try{const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream(f));return new Uint8Array(await new Response(s).arrayBuffer())}catch(e){}}return null};
+  if(typeof DecompressionStream==='undefined')throw new Error('This browser cannot read PDFs here. Copy the text from the PDF and paste it instead.');
+  const streams=[];const re=/<<((?:[^<>]|<<(?:[^<>]|<<[^<>]*>>)*>>|<[^<>]*>)*)>>\s*stream\r?\n/g;let m;
+  while(m=re.exec(src)){const dict=m[1],start=m.index+m[0].length;let len=+(dict.match(/\/Length\s+(\d+)(?!\s+\d+\s+R)/)||[])[1];let end=len&&src.slice(start+len,start+len+12).includes('endstream')?start+len:src.indexOf('endstream',start);
+    if(end<0)break;let data=u.subarray(start,end),okF=true;const fm=dict.match(/\/Filter\s*(\[[^\]]*\]|\/\w+)/),filters=fm?[...fm[1].matchAll(/\/(\w+)/g)].map(x=>x[1]):[];
+    for(const f of filters){if(f==='FlateDecode'||f==='Fl'){data=await inflate(data);if(!data){okF=false;break}}else if(f==='ASCII85Decode'||f==='A85')data=a85(data);else if(f==='ASCIIHexDecode'||f==='AHx')data=Uint8Array.from(hexBytes(lat.decode(data).replace(/>.*$/s,'')),c=>c.charCodeAt(0));else{okF=false;break}}
+    if(!okF){re.lastIndex=end;continue}
+    streams.push({dict,text:lat.decode(data)});re.lastIndex=end}
+  // ToUnicode maps, so fonts that store glyph codes still read as letters
+  const cmaps=[];for(const s of streams)if(/begincmap/.test(s.text)){const map={};let w=1;
+    for(const b of s.text.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))for(const p of b[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)){map[parseInt(p[1],16)]=hexStr(p[2]);w=Math.max(w,p[1].length/2)}
+    for(const b of s.text.matchAll(/beginbfrange([\s\S]*?)endbfrange/g))for(const p of b[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(<[0-9a-fA-F]+>|\[[^\]]*\])/g)){const a=parseInt(p[1],16),z=parseInt(p[2],16);w=Math.max(w,p[1].length/2);
+      if(p[3][0]==='<'){const base=parseInt(p[3].slice(1,-1),16);for(let c=a;c<=z&&c-a<5000;c++)map[c]=String.fromCodePoint(base+c-a)}else{const arr=[...p[3].matchAll(/<([0-9a-fA-F]+)>/g)].map(x=>hexStr(x[1]));for(let c=a;c<=z&&c-a<arr.length;c++)map[c]=arr[c-a]}}
+    cmaps.push({map,w})}
+  const fontMap={};// font resource name -> cmap index, guessed by order when the PDF links them
+  const decodeStr=(bytes,cm)=>{if(!cm)return bytes;let o='';for(let i=0;i<bytes.length;i+=cm.w){let c=0;for(let k=0;k<cm.w;k++)c=c*256+(bytes.charCodeAt(i+k)||0);o+=cm.map[c]??''}return o};
+  const lit=s=>s.replace(/\\([nrtbf()\\]|[0-7]{1,3}|\r?\n)/g,(_,e)=>({n:'\n',r:'\r',t:'\t',b:'\b',f:'\f','(':'(',')':')','\\':'\\'}[e]??(/^[0-7]+$/.test(e)?String.fromCharCode(parseInt(e,8)):'')));
+  const out=[];let cm=null;
+  for(const s of streams){const t=s.text;if(!/\b(Tj|TJ|')\s/.test(t+' ')||/begincmap/.test(t))continue;let line='',lastY=null;
+    const tok=/\/([A-Za-z0-9_.+-]+)\s+[\d.]+\s+Tf|(-?[\d.]+)\s+(-?[\d.]+)\s+Td|(-?[\d.]+)\s+(-?[\d.]+)\s+TD|[\d.-]+\s+[\d.-]+\s+[\d.-]+\s+[\d.-]+\s+[\d.-]+\s+(-?[\d.]+)\s+Tm|(T\*)|\((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*\)\s*(?:Tj|')|<([0-9a-fA-F\s]*)>\s*Tj|\[((?:[^\]\\]|\\.)*)\]\s*TJ|\bET\b/g;let k;
+    while(k=tok.exec(t)){const g=k[0];
+      if(k[1]){cm=null;const n=k[1];if(cmaps.length){if(fontMap[n]==null)fontMap[n]=Object.keys(fontMap).length;cm=cmaps[Math.min(fontMap[n],cmaps.length-1)]}continue}
+      const newY=k[3]!=null?+k[3]:k[5]!=null?+k[5]:k[6]!=null?'abs'+k[6]:null;
+      if(k[7]||(newY!=null&&(typeof newY==='string'?newY!==lastY:Math.abs(newY)>0.5))||g==='ET'){if(line.trim())out.push(line.trim());line='';if(typeof newY==='string')lastY=newY;continue}
+      if(newY!=null){continue}
+      if(g[0]==='('){const inner=g.slice(1,g.lastIndexOf(')'));line+=decodeStr(lit(inner),cm);if(/'\s*$/.test(g)){out.push(line.trim());line=''}}
+      else if(g[0]==='<'){line+=cm?decodeStr(hexBytes(k[8]),cm):hexBytes(k[8])}
+      else if(g[0]==='['){for(const p of k[9].matchAll(/\(((?:[^()\\]|\\.)*)\)|<([0-9a-fA-F\s]*)>|(-?[\d.]+)/g)){if(p[1]!=null)line+=decodeStr(lit(p[1]),cm);else if(p[2]!=null)line+=cm?decodeStr(hexBytes(p[2]),cm):hexBytes(p[2]);else if(+p[3]<-200)line+=' '}}}
+    if(line.trim())out.push(line.trim())}
+  return out.join('\n')}
+const a85=b=>{const t=new TextDecoder('latin1').decode(b).replace(/^\s*<~/,'').replace(/~>[\s\S]*$/,'').replace(/\s/g,''),o=[];let g=[];for(const ch of t){if(ch==='z'&&!g.length){o.push(0,0,0,0);continue}g.push(ch.charCodeAt(0)-33);if(g.length===5){let v=0;for(const x of g)v=v*85+x;o.push(v>>>24&255,v>>>16&255,v>>>8&255,v&255);g=[]}}if(g.length){const n=g.length;while(g.length<5)g.push(84);let v=0;for(const x of g)v=v*85+x;const by=[v>>>24&255,v>>>16&255,v>>>8&255,v&255];o.push(...by.slice(0,n-1))}return new Uint8Array(o)};
+const hexBytes=h=>{h=h.replace(/\s/g,'');if(h.length%2)h+='0';let s='';for(let i=0;i<h.length;i+=2)s+=String.fromCharCode(parseInt(h.substr(i,2),16));return s};
+const hexStr=h=>{let s='';for(let i=0;i+3<h.length+1;i+=4)s+=String.fromCharCode(parseInt(h.substr(i,4),16));return s};
+async function readInvoiceFile(f){try{
+  if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){const t=await pdfText(await f.arrayBuffer());if(t.replace(/\s/g,'').length<12)return toast('That PDF has no readable text. It may be a scan. Type or paste the lines instead.');return readInvoiceText(t,f.name)}
+  if(/\.(txt|csv)$/i.test(f.name)||/^text\//.test(f.type))return readInvoiceText(await f.text(),f.name);
+  toast('Use a PDF or a text file. Photos of receipts are not read yet.')}catch(e){toast(e.message||'Could not read that file')}}
+
+/* ---------- prep board for back of house (ported from the Pass prototype) ---------- */
+const STATIONS=['hot','cold','butcher','fry','pastry','prep'],STN={hot:'Hot',cold:'Cold',butcher:'Butcher',fry:'Fry',pastry:'Pastry',prep:'Prep'};
+const PREP_CAT=[['beef stock',360,'hot'],['chicken stock',240,'hot'],['vegetable stock',90,'hot'],['veg stock',90,'hot'],['stock',240,'hot'],['demi glace',180,'hot'],['demi',180,'hot'],['tomato sauce',90,'hot'],['marinara',45,'hot'],['bechamel',25,'hot'],['gravy',30,'hot'],['sausage gravy',30,'hot'],['caramelized onion',45,'hot'],['confit garlic',60,'hot'],['pork shoulder',240,'butcher'],['pork butt',240,'butcher'],['brisket',480,'hot'],['short rib',240,'hot'],['roast chicken',75,'hot'],['chicken thigh',50,'hot'],['chicken breast',35,'hot'],['ground beef',20,'butcher'],['patty',20,'butcher'],['patties',20,'butcher'],['bacon',25,'hot'],['salmon',18,'hot'],['shrimp',8,'hot'],['steak',20,'butcher'],['dice onion',12,'cold'],['slice onion',10,'cold'],['onion',12,'cold'],['mirepoix',15,'cold'],['lettuce',8,'cold'],['tomato',10,'cold'],['pickle',10,'cold'],['coleslaw',20,'cold'],['slaw',20,'cold'],['ranch',10,'cold'],['aioli',15,'cold'],['vinaigrette',8,'cold'],['herb oil',10,'cold'],['pancake batter',15,'pastry'],['batter',15,'pastry'],['biscuit',30,'pastry'],['pie dough',25,'pastry'],['cookie',25,'pastry'],['bread',180,'pastry'],['blanch fries',8,'fry'],['fries',8,'fry'],['potato',25,'hot'],['hash brown',20,'hot'],['rice',20,'hot'],['beans',90,'hot'],['chili',120,'hot'],['soup',60,'hot']].sort((a,b)=>b[0].length-a[0].length);
+function prepSpec(name){const n=name.toLowerCase();for(const[k,m,s]of PREP_CAT)if(n.includes(k))return{minutes:m,station:s,guessed:false};
+  for(const l of S.prep.lib)if(l.name.toLowerCase()===n)return{minutes:l.minutes,station:l.station,guessed:false};
+  if(/\b(beef|pork|lamb|chicken|turkey|fish|sausage|ham)\b/.test(n))return{minutes:45,station:'butcher',guessed:true};
+  if(/\b(onion|pepper|lettuce|tomato|herb|cucumber|cabbage|lemon|lime|fruit|melon)\b/.test(n))return{minutes:12,station:'cold',guessed:true};
+  if(/\b(dough|batter|cake|cookie|bread|pastry|muffin|pie)\b/.test(n))return{minutes:30,station:'pastry',guessed:true};
+  if(/\b(fry|fries|wings|tenders|rings)\b/.test(n))return{minutes:8,station:'fry',guessed:true};
+  return{minutes:20,station:'prep',guessed:true}}
+function parsePrepChunk(chunk){let s=String(chunk).replace(/[·|\t]/g,' ').replace(/\s+/g,' ').trim();s=s.replace(/\$?\d{1,5}[.,]\d{2}\s*$/,'').trim();if(s.length<2)return null;
+  let station=null;s=s.replace(/\b(hot|grill|saute|sauté|cold|garde|butcher|fry|fryer|pastry|bake|bakery|prep)\s*$/i,(_,w)=>{w=w.toLowerCase();station={grill:'hot',saute:'hot','sauté':'hot',garde:'cold',fryer:'fry',bake:'pastry',bakery:'pastry'}[w]||w;return''}).trim();
+  let minutes=null;
+  s=s.replace(/\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b(?:\s*(\d+)\s*(?:minutes?|mins?|m)\b)?/i,(_,h,m)=>{minutes=Math.round(+h*60+(m?+m:0));return' '});
+  if(minutes==null)s=s.replace(/\b(\d+)\s*(?:minutes?|mins?|m)\b/i,(_,m)=>{minutes=+m;return' '});
+  let qty='';s=s.replace(UNIT_RE,(f,lead,n,u)=>{if(!qty)qty=n+' '+normUnit(u);return lead});
+  s=s.replace(/^\(?(\d+)\)?\s+(?=[A-Za-z])/,(_,n)=>{if(!qty)qty=n;return''});
+  const name=s.replace(/^[-–—:,.\s]+|[-–—:,.\s]+$/g,'').replace(/\s+/g,' ').replace(/^[a-z]/,c=>c.toUpperCase());if(name.length<2||INV_SKIP.test(name))return null;
+  const sp=prepSpec(name),mins=minutes??sp.minutes;
+  return{name,qty,minutes:Math.min(1440,Math.max(1,Math.round(mins))),station:station||sp.station,guessed:minutes==null&&sp.guessed}}
+function prepReady(text){const now=Date.now();if(/\basap\b/i.test(text))return{at:null,rest:text.replace(/\basap\b/ig,' '),touched:true};
+  const m=/\b(?:ready|service|done|up)\s+(?:by|at)?\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\b|\bby\s+(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b/i.exec(text);
+  if(!m)return{at:null,rest:text,touched:false};let h=+(m[1]??m[4]);const mi=+(m[2]??m[5]??0),ap=(m[3]??m[6]??'').toLowerCase();if(h>23||mi>59)return{at:null,rest:text,touched:false};
+  if(ap.startsWith('p')&&h<12)h+=12;if(ap.startsWith('a')&&h===12)h=0;if(!ap&&h<=11)h+=12;const w=new Date(now);w.setHours(h,mi,0,0);if(w.getTime()<now-6e4)w.setDate(w.getDate()+1);
+  return{at:w.getTime(),rest:text.replace(m[0],' '),touched:true}}
+function addPrep(text){const r=prepReady(String(text||''));const chunks=r.rest.split(/\n|;/).flatMap(l=>{const p=l.split(',');return p.length>1&&p.filter(x=>/\d\s*(h|m\b|hr|min)/i.test(x)).length>=2?p:[l]}).map(x=>x.trim()).filter(Boolean);
+  const drafts=chunks.map(parsePrepChunk).filter(Boolean).slice(0,40);if(r.touched)S.prep.readyAt=r.at;
+  for(const d of drafts){S.prep.items.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:d.name,qty:d.qty,station:d.station,sec:d.minutes*60,status:'queued',guessed:d.guessed,startedAt:null,doneAt:null,called:false});
+    S.prep.lib=[{name:d.name,qty:d.qty,minutes:d.minutes,station:d.station},...S.prep.lib.filter(l=>l.name.toLowerCase()!==d.name.toLowerCase())].slice(0,24)}
+  if(drafts.length)log(`Added ${drafts.length} prep item${drafts.length>1?'s':''}`);return drafts.length}
+// Works back from the ready-by time: the longest job starts first so everything lands together.
+function planPrep(now){const its=S.prep.items,q=its.filter(i=>i.status==='queued'),c=its.filter(i=>i.status==='cooking');let finish=now;
+  for(const i of q)finish=Math.max(finish,now+i.sec*1e3);for(const i of c)finish=Math.max(finish,(i.startedAt??now)+i.sec*1e3);if(S.prep.readyAt&&S.prep.readyAt>now)finish=Math.max(finish,S.prep.readyAt);
+  return its.map(i=>{if(i.status==='held')return{i,phase:'held',startAt:now,endAt:now};if(i.status==='done')return{i,phase:'done',startAt:i.startedAt??now,endAt:i.doneAt??now};
+    if(i.status==='cooking'){const e=(i.startedAt??now)+i.sec*1e3;return{i,phase:e<now?'late':'cooking',startAt:i.startedAt,endAt:e}}
+    const st=finish-i.sec*1e3;return{i,startAt:st,endAt:finish,phase:st<now-2e4?'late':st<=now+15e3?'now':st<=now+3e5?'soon':'wait'}})}
+const span=sec=>{const s=Math.max(0,Math.round(sec)),h=Math.floor(s/3600),m=Math.round(s%3600/60);return h<=0?Math.max(1,m)+'m':m===0?h+'h':m===60?(h+1)+'h':h+'h '+m+'m'};
+const clock=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const spoken=sec=>{const m=Math.max(1,Math.round(sec/60));if(m<60)return m+' minutes';const h=Math.floor(m/60),r=m%60;return h+(h===1?' hour':' hours')+(r?' '+r:'')};
+let AC=null;function beep(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=740;g.gain.setValueAtTime(.0001,AC.currentTime);g.gain.exponentialRampToValueAtTime(.05,AC.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.09);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.1)}catch(e){}}
+function callOut(text){const m=S.prep.sound;if(m==='off')return;if(m==='voice'&&'speechSynthesis' in window){try{const u=new SpeechSynthesisUtterance(text);u.rate=1.04;speechSynthesis.cancel();speechSynthesis.speak(u);return}catch(e){}}beep()}
+function prepTick(){const now=Date.now();let changed=false;for(const p of planPrep(now)){const i=p.i;
+  if(p.phase==='now'&&i.status==='queued'&&!i.called){i.called=true;changed=true;callOut(`Start ${i.name}. ${STN[i.station]}. ${spoken(i.sec)}.`)}
+  if(i.status==='cooking'&&p.endAt<=now&&!i.doneCalled){i.doneCalled=true;changed=true;callOut(`${i.name} is ready.`)}}
+  return changed}
+function prep(){const now=Date.now(),plans=planPrep(now),act=plans.filter(p=>p.phase!=='done').sort((a,b)=>(a.phase==='held')-(b.phase==='held')||a.startAt-b.startAt),done=plans.filter(p=>p.phase==='done'),next=act.find(p=>p.phase==='now'||p.phase==='late'&&p.i.status==='queued');
+  const dictate=!!(window.SpeechRecognition||window.webkitSpeechRecognition),rb=S.prep.readyAt?new Date(S.prep.readyAt):null;
+  const pill=p=>({now:'<span class="pill bad">Start now</span>',late:p.i.status==='cooking'?'<span class="pill bad">Past time</span>':'<span class="pill bad">Late to start</span>',soon:`<span class="pill un">Start at ${clock(p.startAt)}</span>`,wait:`<span class="pill no">Start at ${clock(p.startAt)}</span>`,cooking:`<span class="pill ok">Ready at ${clock(p.endAt)}</span>`,held:'<span class="pill no">On hold</span>'}[p.phase]);
+  return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">Prep: ${act.length} to do</h1><div class="row"><label class="small mute" for="prepBy">Ready by</label><input type="time" id="prepBy" value="${rb?pad(rb.getHours())+':'+pad(rb.getMinutes()):''}"><button data-act="prepAsap">As soon as possible</button><select id="prepSound" aria-label="Call-outs"><option value="voice" ${S.prep.sound==='voice'?'selected':''}>Spoken call-outs</option><option value="click" ${S.prep.sound==='click'?'selected':''}>Beep only</option><option value="off" ${S.prep.sound==='off'?'selected':''}>Silent</option></select></div></div>
+   <p class="small mute">The board works back from the ready-by time, so the longest jobs start first and everything is done together. Spoken call-outs use the device's voice, which some browsers only offer online.</p>
+   ${next?`<div class="panel soft" style="margin:12px 0"><span class="small mute">Start now</span><div class="row" style="justify-content:space-between"><h2 style="margin:4px 0">${esc(next.i.name)}</h2><b style="font-size:22px">${span(next.i.sec)}</b></div><p class="mute">${esc(next.i.qty||'')} ${next.i.qty?'· ':''}${STN[next.i.station]}</p><button class="pri" data-act="prepStart" data-id="${next.i.id}" style="width:100%">Start ${esc(next.i.name)}</button></div>`:''}
+   <div class="panel" style="margin:12px 0"><div class="row"><input id="prepIn" placeholder="2 gal chicken stock 4h, dice onion 12m cold" aria-label="Add prep" style="flex:1;min-width:220px">${dictate?'<button data-act="prepVoice">Say it</button>':''}<button class="pri" data-act="prepAdd">Add</button></div>
+    ${S.prep.lib.length?`<div class="row" style="margin-top:10px">${S.prep.lib.slice(0,8).map((l,i)=>`<button data-act="prepLib" data-i="${i}">${esc(l.name)} · ${span(l.minutes*60)}</button>`).join('')}</div>`:''}
+    <div class="row" style="margin-top:10px">${S.prep.items.length?'':'<button data-act="prepExample">Load an example prep list</button>'}</div></div>
+   ${act.length?`<div class="scroll"><table class="stack"><thead><tr><th>Prep</th><th>Station</th><th class="n">Time</th><th>When</th><th></th></tr></thead><tbody>${act.map(p=>{const i=p.i;return `<tr><td><b>${esc(i.name)}</b> <span class="small mute">${esc(i.qty||'')}</span>${i.guessed?' <span class="pill un">Time guessed</span>':''}</td><td><button data-act="prepStation" data-id="${i.id}">${STN[i.station]}</button></td><td class="n"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button data-act="prepNudge" data-id="${i.id}" data-d="-5" aria-label="5 minutes less">−</button><b style="min-width:56px;text-align:center">${span(i.sec)}</b><button data-act="prepNudge" data-id="${i.id}" data-d="5" aria-label="5 minutes more">+</button></div></td><td>${pill(p)}</td><td class="n"><div class="row" style="justify-content:flex-end">${i.status==='queued'?`<button class="pri" data-act="prepStart" data-id="${i.id}">Start</button><button data-act="prepHold" data-id="${i.id}">Hold</button>`:i.status==='cooking'?`<button class="pri" data-act="prepDone" data-id="${i.id}">Done</button>`:`<button data-act="prepResume" data-id="${i.id}">Resume</button>`}<button class="del" data-act="prepRm" data-id="${i.id}" aria-label="Remove">Remove</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="mute">Nothing on the prep list. Type it or say it, with a time if you know it, like "brisket 8h".</p>'}
+   ${done.length?`<div class="row" style="justify-content:space-between;margin-top:16px"><p class="mute" style="margin:0">${done.length} done: ${done.slice(0,6).map(p=>esc(p.i.name)).join(', ')}${done.length>6?'…':''}</p><button data-act="prepClear">Clear done</button></div>`:''}`}
+
+/* ---------- photo receipts: Tesseract.js, loaded only when needed, from files next to this page ---------- */
+// Tesseract.js (Apache License 2.0). See vendor/tesseract/LICENSE.txt.
+const OCR_OK=typeof Worker!=='undefined'&&typeof WebAssembly!=='undefined'&&!window.claude;// the photo reader files are hosted beside the page on the real site, not in the preview
+const OCR_BASE=(()=>{try{return new URL('vendor/tesseract/',document.baseURI).href}catch(e){return 'vendor/tesseract/'}})();
+let OCR=null;
+function ocrScript(){return new Promise((res,rej)=>{if(window.Tesseract)return res();const s=document.createElement('script');s.src=OCR_BASE+'tesseract.min.js';s.onload=()=>res();s.onerror=()=>rej(new Error('The photo reader files did not load. They download once, so the first use needs a connection.'));document.head.append(s)})}
+async function ocrWorker(){if(OCR)return OCR;await ocrScript();
+  OCR=await Tesseract.createWorker('eng',1,{workerPath:OCR_BASE+'worker.min.js',corePath:OCR_BASE,langPath:OCR_BASE,gzip:true,workerBlobURL:false,logger:m=>{if(m.status==='recognizing text'){UI.ocrPct=Math.round(m.progress*100);const e=$('ocrPct');if(e)e.textContent=UI.ocrPct+'%'}}});
+  return OCR}
+// Grayscale and stretch contrast before reading; downscale big phone photos so 4 GB tablets cope.
+function ocrPrep(img){const k=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);
+  const d=x.getImageData(0,0,w,h),p=d.data;let lo=255,hi=0;for(let i=0;i<p.length;i+=4){const g=(p[i]*.299+p[i+1]*.587+p[i+2]*.114)|0;p[i]=g;if(g<lo)lo=g;if(g>hi)hi=g}
+  const sc=255/Math.max(1,hi-lo);for(let i=0;i<p.length;i+=4){const g=Math.max(0,Math.min(255,(p[i]-lo)*sc));p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);return c}
+async function ocrFile(f){const url=URL.createObjectURL(f);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Could not open that photo'));i.src=url});
+  const canvas=ocrPrep(img);const w=await ocrWorker();const r=await w.recognize(canvas);return r?.data?.text||''}finally{URL.revokeObjectURL(url)}}
+async function readInvoicePhoto(f){if(!OCR_OK)return toast('This browser cannot read photos. Type the lines instead.');
+  UI.ocrBusy=true;UI.ocrPct=0;render();
+  try{const text=await ocrFile(f);UI.ocrBusy=false;if(text.replace(/\s/g,'').length<8){render();return toast('No text could be read. Try a closer, flatter photo in good light.')}
+    readInvoiceText(text,f.name||'photo');if(UI.inv)UI.inv.ocr=true;render()}
+  catch(e){UI.ocrBusy=false;render();toast(e.message||'Could not read that photo')}}
+
+/* ---------- menu import from a photo, a PDF or pasted text ---------- */
+// Reads menu-style text: a heading line (no price) sets the category, "Name .... 8.99" lines become dishes.
+function adaptMenuText(text){const out=[];let cat='',last=null;
+  // dot leaders between a name and its price often come out of photo reading as junk like "....c.ooco", so cut from the first leader to the price
+  const lines=String(text||'').replace(/\r/g,'').split('\n').map(s=>s.replace(/[\t·•]/g,' ').replace(/^(.*?[A-Za-z].*?)\s*(?:[«»…]|(?:\.\s*){2,}|_{2,}).*?(\$?\s*\d{1,3}[.,]\d{2})\s*$/,'$1 $2').replace(/\.{2,}|_{2,}|-{3,}/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+  for(const ln of lines){
+    const pm=ln.match(/^(.*?)[\s:]*\$?\s*(\d{1,3}(?:[.,]\d{2}))(?:\s*\/\s*\$?\s*(\d{1,3}(?:[.,]\d{2})))?\s*$/);
+    if(pm&&/[a-z]{2}/i.test(pm[1])){let name=pm[1].replace(/^[-–—*•\d.)\s]+(?=[A-Za-z])/,'').replace(/\s+\S{18,}.*$/,'').replace(/[-–—:,\s]+$/,'').trim();
+      if(name.length<2||name.length>60){last=null;continue}
+      if(name===name.toUpperCase())name=name.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
+      last={name,priceC:cents(pm[2].replace(',','.')),category:cat,desc:''};out.push(last);continue}
+    const letters=ln.replace(/[^A-Za-z]/g,'');
+    if(letters.length>=3&&ln.length<=32&&!/\d/.test(ln)&&(ln===ln.toUpperCase()||/^[A-Z][a-z]+( [A-Z&][a-z]*){0,3}$/.test(ln))&&!(last&&ln!==ln.toUpperCase()&&/[a-z]/.test(ln)&&ln.split(' ').length>2)){cat=ln.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());last=null;continue}
+    if(last&&/[a-z]/.test(ln)&&!last.desc)last.desc=ln.slice(0,120)}
+  return out.slice(0,200)}
+function readMenuText(text,file){const rows=adaptMenuText(text);if(!rows.length)return toast('No dishes with prices found. Each dish needs a price on its line, like "Classic burger 8.99"');
+  UI.mi={file:file||'',rows:rows.map(r=>{const ex=S.menu.find(m=>normName(m.name)===normName(r.name));return{...r,use:true,exists:ex?ex.id:null}}),ocr:false};UI.tab='menu';render()}
+async function readMenuFile(f){try{
+  if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){const t=await pdfText(await f.arrayBuffer());if(t.replace(/\s/g,'').length<12)return toast('That PDF has no readable text. Try a photo of it instead.');return readMenuText(t,f.name)}
+  if(/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic)$/i.test(f.name)){if(!OCR_OK)return toast('Photo reading works on the hosted app, not in this preview. Paste the menu text instead.');
+    UI.ocrBusy=true;UI.ocrPct=0;render();const text=await ocrFile(f);UI.ocrBusy=false;if(text.replace(/\s/g,'').length<8){render();return toast('No text could be read. Try a closer, flatter photo in good light.')}
+    readMenuText(text,f.name||'photo');if(UI.mi)UI.mi.ocr=true;render();return}
+  readMenuText(await f.text(),f.name)}catch(e){UI.ocrBusy=false;render();toast(e.message||'Could not read that file')}}
+function commitMenu(){const M=UI.mi;if(!M)return;const use=M.rows.filter(r=>r.use&&r.name.trim());if(!use.length)return toast('Tick at least one dish');
+  if(use.some(r=>!(r.priceC>=0&&r.priceC<100000)))return toast('Check the prices. Each needs to be between $0 and $999.99');let added=0,updated=0;
+  for(const r of use){const ex=r.exists&&S.menu.find(m=>m.id===r.exists);if(ex){ex.priceC=r.priceC;if(r.category)ex.category=r.category;updated++}else{S.menu.push({id:uid(r.name,S.menu),name:r.name.trim(),priceC:r.priceC,category:r.category||'',recipe:[]});added++}}
+  log(`Menu import${M.file?' from '+M.file:''}: ${added} dishes added, ${updated} prices updated`);UI.mi=null;render();toast(`${added} dishes added${updated?`, ${updated} updated`:''}. They are on the register now. Add recipes so stock math works.`)}
+function menuImportPanel(){const M=UI.mi;
+  if(!M)return `<div class="panel soft" style="margin:14px 0"><h2 style="margin-top:0">Add dishes from a menu</h2><p class="small mute">Take a photo of your menu, open a PDF, or paste the text. You check every dish and price before anything is added, and the register sets itself up from the menu.</p>
+    <div class="row">${OCR_OK?'<button class="pri" data-act="miPhoto">Photo of the menu</button>':''}<button ${OCR_OK?'':'class="pri"'} data-act="miFile">Open a PDF or text file</button></div>
+    <details style="margin-top:8px"><summary class="small" style="cursor:pointer;font-weight:600">Paste menu text</summary><textarea id="miText" style="margin-top:8px;min-height:110px" placeholder="BURGERS&#10;Classic burger ........ 8.99&#10;Cheeseburger 9.49&#10;BREAKFAST&#10;Pancake stack 7.49"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="miRead">Read menu</button></div></details>
+    ${UI.ocrBusy&&UI.tab==='menu'?'<p class="note" style="margin-top:8px">Reading the photo… <span id="ocrPct">'+(UI.ocrPct||0)+'%</span>. The first time can take a minute while the reader downloads.</p>':''}</div>`;
+  return `<div class="panel" style="margin:14px 0"><h2 style="margin-top:0">Check ${M.rows.length} dishes${M.file?' from '+esc(M.file):''}</h2><p class="small mute">${M.ocr?'Read from a photo, so check each name and price. ':''}Untick anything that isn't a dish. Dishes you already have get their price updated.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Add</th><th>Dish</th><th class="n">Price</th><th>Category</th><th></th></tr></thead><tbody>${M.rows.map((r,i)=>`<tr><td><input type="checkbox" data-mi="${i}" data-f="use" ${r.use?'checked':''} style="min-height:0" aria-label="Add ${esc(r.name)}"></td><td><input class="w" data-mi="${i}" data-f="name" value="${esc(r.name)}" aria-label="Dish name">${r.desc?`<div class="small mute">${esc(r.desc)}</div>`:''}</td><td class="n"><input type="number" min="0" step="0.01" data-mi="${i}" data-f="price" value="${(r.priceC/100).toFixed(2)}" aria-label="Price"></td><td><input data-mi="${i}" data-f="category" value="${esc(r.category)}" style="width:140px" aria-label="Category"></td><td>${r.exists?'<span class="pill un">Updates price</span>':'<span class="pill ok">New</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:10px"><button class="pri" data-act="miGo">Add ${M.rows.filter(r=>r.use).length} dishes</button><button data-act="miCancel">Cancel</button></div></div>`}
+
+/* ---------- 7-day free trial sign-up (no payment) ---------- */
+// On the hosted site the sign-up is recorded on the server (/api/signup). In the preview, or offline, it stays on this device and is sent later.
+const TRIAL_DAYS=7,APP='CookAIe';
+const trialLeft=()=>{const a=S.account;if(!a?.trialStart)return null;return Math.ceil((Date.parse(a.trialStart)+TRIAL_DAYS*864e5-Date.now())/864e5)};
+const trialEnd=()=>new Date(Date.parse(S.account.trialStart)+TRIAL_DAYS*864e5);
+async function sendSignup(){const a=S.account;if(!a||a.sent||a.err||window.claude||typeof fetch!=='function'||!/^https?:/.test(globalThis.location?.protocol||''))return;
+  try{const r=await fetch('/api/signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({store:a.store,owner:a.owner,email:a.email,trialStart:a.trialStart,device:S.storeId})});
+    const j=await r.json().catch(()=>({}));if(r.ok&&j.id){a.sent=true;a.id=j.id;if(j.trialStart)a.trialStart=j.trialStart;a.status=j.status||'trial';save();render()}else if(j.error){a.err=j.error;save()}}catch(e){}}
+function signupView(){return `<div class="hero"><div><h1>Start your free ${TRIAL_DAYS}-day trial</h1><p class="mute" style="font-size:18px">${APP} runs your kitchen's register, prep, counts, deliveries and food-cost math. No card is needed, and nothing is charged.</p>
+   <div class="panel" style="margin-top:14px;max-width:520px"><div style="display:grid;gap:10px">
+    <label class="small" style="display:grid;gap:4px">Restaurant name<input id="suStore" autocomplete="organization" value="${esc(S.store||'')}"></label>
+    <label class="small" style="display:grid;gap:4px">Your name<input id="suOwner" autocomplete="name"></label>
+    <label class="small" style="display:grid;gap:4px">Email<input id="suEmail" type="email" autocomplete="email" inputmode="email"></label>
+    <button class="pri" data-act="signup">Start free trial</button></div>
+    <p class="small mute" style="margin-top:10px">Your kitchen data stays on this device. Only your name, email and restaurant name are sent, so we can keep your trial and approve your store.</p></div></div>
+   <div class="panel soft"><div class="steps">${[['Menu','Snap your menu, or import a spreadsheet. The register sets itself up.'],['Orders','Tap, type or speak orders. Paste orders from email or phone.'],['Prep and counts','Prep timers, count sheets, photo counts and delivery invoices.'],['Know','Live stock, food cost, cost per plate and what to order.']].map(([a,b])=>`<div><h3>${a}</h3><p class="small">${b}</p></div>`).join('')}</div></div></div>`}
+function doSignup(){const store=$('suStore').value.trim(),owner=$('suOwner').value.trim(),email=$('suEmail').value.trim().toLowerCase();
+  if(!store||!owner)return toast('Type your restaurant name and your name');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return toast('Type a valid email');
+  S.account={store,owner,email,trialStart:new Date().toISOString(),sent:false,status:'trial'};if(!S.store)S.store=store;log(`Started the free ${TRIAL_DAYS}-day trial for ${store}`);UI.tab='home';render();sendSignup()}
+function trialBadge(){const n=trialLeft();if(n==null)return'';return n>0?`<span class="pill ${n<=2?'un':'ok'}" title="Free trial">Free trial: ${n} day${n===1?'':'s'} left</span>`:`<span class="pill un">Trial ended ${trialEnd().toLocaleDateString([], {month:'short',day:'numeric'})}</span>`}
+
+/* ---------- review screens for imports ---------- */
+const HOW={saved:'<span class="pill ok">Saved match</span>',exact:'<span class="pill ok">Exact</span>',check:'<span class="pill un">Check this</span>',none:'<span class="pill bad">Not found</span>'};
+const dishOpts=sel=>`<option value="" ${sel===''?'selected':''}>Pick a dish</option><option value="-" ${sel==='-'?'selected':''}>Skip this line</option>`+S.menu.map(m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.name)}</option>`).join('');
+const itemOpts=sel=>`<option value="" ${sel===''?'selected':''}>Pick an item</option><option value="-" ${sel==='-'?'selected':''}>Skip this line</option>`+S.items.map(i=>`<option value="${esc(i.id)}" ${i.id===sel?'selected':''}>${esc(i.name)}</option>`).join('');
+function pastePanel(){const P=UI.po;
+  if(!P)return `<div class="panel"><h2 style="margin-top:0">Paste an order</h2><p class="small mute">From an email, a phone order or a delivery tablet. You check every line before it is added. The same order can't be added twice.</p>
+    <div class="row"><input id="poSrc" list="poSrcs" placeholder="Where it came from, like Email" aria-label="Where the order came from" value="${esc(UI.lastSrc||'')}"><datalist id="poSrcs">${[...new Set(['Email','Phone','Website',...Object.keys(S.maps).filter(k=>k.startsWith('order:')).map(k=>k.slice(6))])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist><input id="poId" placeholder="Order number, if any" aria-label="Order number"></div>
+    <textarea id="poText" style="margin-top:8px;min-height:120px" placeholder="2 x Cheeseburger  18.98&#10;1 Fries  3.49&#10;- no salt"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="poRead">Read order</button></div></div>`;
+  const dish=id=>S.menu.find(m=>m.id===id),sub=P.rows.filter(r=>r.pick&&r.pick!=='-').reduce((a,r)=>a+num(dish(r.pick)?.priceC)*r.qty,0);
+  return `<div class="panel"><h2 style="margin-top:0">Check this order from ${esc(P.source)}</h2><p class="small mute">${P.externalId?'Order '+esc(P.externalId):'No order number found. Type one if this text could repeat for a different order.'}</p>
+    ${P.externalId?'':`<div class="row"><input id="poId2" placeholder="Order number" aria-label="Order number" value=""></div>`}
+    <div class="scroll"><table class="stack"><thead><tr><th>As written</th><th class="n">Qty</th><th>Your dish</th><th></th></tr></thead><tbody>${P.rows.map((r,i)=>`<tr><td>${esc(r.name)}${r.mods.length?`<div class="small mute">${esc(r.mods.join(', '))}</div>`:''}${r.lineTotal!=null?`<div class="small mute">${moneyC(r.lineTotal)} on the order</div>`:''}</td><td class="n"><input type="number" min="1" max="999" step="1" data-por="${i}" data-f="qty" value="${r.qty}" aria-label="Quantity"></td><td><select data-por="${i}" data-f="pick" aria-label="Dish">${dishOpts(r.pick)}</select></td><td>${HOW[r.how]||''}</td></tr>`).join('')}</tbody></table></div>
+    ${P.notes.length?`<p class="small mute">Not used: ${esc(P.notes.slice(0,4).join(' · '))}</p>`:''}
+    <p>Total at your menu prices: <b>${moneyC(sub+Math.round(sub*num(S.tax)/100))}</b>${P.total!=null?` <span class="small mute">· the order says ${moneyC(P.total)}</span>`:''}</p>
+    <label class="row small"><input type="checkbox" id="poKeep" ${P.keep?'checked':''} style="min-height:0"> Remember these matches for ${esc(P.source)}</label>
+    <div class="row" style="margin-top:10px"><button class="pri" data-act="poKitchen">Send to kitchen</button><button data-act="poSale">Already made: record as a sale</button><button data-act="poCancel">Cancel</button></div>
+    <p class="small mute" style="margin-top:8px">A kitchen order counts as a sale, and takes stock off, when the kitchen marks it done.</p></div>`}
+function salesReview(){const R=UI.sr;if(!R)return'';const C=salesChecks(R);
+  return `<div class="panel" style="margin:14px 0"><h2 style="margin-top:0">Check the sales in ${esc(R.file)}</h2><p class="small mute">${C.days.length} day${C.days.length>1?'s':''}: ${esc(C.days.join(', '))}. These are totals, so they never go to the kitchen screen.${R.bad?` ${R.bad} rows had no dish or amount and were left out.`:''}${R.undated?` ${R.undated} rows had a date this app couldn't read, so they go on ${esc(UI.day)}.`:''}</p>
+    ${C.dup?`<p class="bad">This report was already imported on ${esc(C.dup.day)}. Importing it again would count those sales twice, so it is blocked.</p>`:''}
+    <div class="scroll"><table class="stack"><thead><tr><th>Name in the report</th><th class="n">Sold</th><th>Your dish</th><th></th></tr></thead><tbody>${R.rows.map((r,i)=>`<tr><td>${esc(r.name)}</td><td class="n">${fmt(r.qty)}</td><td><select data-sr="${i}" aria-label="Dish">${dishOpts(r.pick)}</select></td><td>${HOW[r.how]||''}</td></tr>`).join('')}</tbody></table></div>
+    ${C.overlap.length?`<label class="row small" style="margin-top:8px"><input type="checkbox" id="srReplace" ${R.replace?'checked':''} style="min-height:0"> ${esc(C.overlap.join(', '))} already ${C.overlap.length>1?'have':'has'} an imported report. Replace it with this one.</label>`:''}
+    ${C.other.length?`<label class="row small" style="margin-top:8px"><input type="checkbox" id="srBoth" ${R.both?'checked':''} style="min-height:0"> ${esc(C.other.join(', '))} already ${C.other.length>1?'have':'has'} sales typed in or finished orders here. Count both. Leave this unticked if this report already includes them.</label>`:''}
+    <label class="row small" style="margin-top:8px"><input type="checkbox" id="srKeep" ${R.keep?'checked':''} style="min-height:0"> Remember these matches for next time</label>
+    <div class="row" style="margin-top:10px"><button class="pri" data-act="srGo" ${C.dup?'disabled':''}>Import sales</button><button data-act="srCancel">Cancel</button></div></div>`}
+function invoicePanel(dis){const V=UI.inv;
+  if(!V)return `<details style="margin-top:10px"><summary class="small" style="cursor:pointer;font-weight:600">Paste a delivery invoice, or open a PDF</summary><textarea id="invText" style="margin-top:8px;min-height:110px" placeholder="Vendor: Example Foods&#10;Invoice 1042&#10;4 cs Burger buns&#10;10 lb Fries"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="invRead" ${dis}>Read invoice</button><button data-act="invFile" ${dis}>Open a PDF or text file</button>${OCR_OK?`<button data-act="invPhoto" ${dis}>Read a photo</button>`:''}</div></details>`;
+  return `<div class="panel" style="margin-top:10px"><h3>Check this delivery${V.vendor?' from '+esc(V.vendor):''}</h3><p class="small mute">${V.invoiceNo?'Invoice '+esc(V.invoiceNo):'No invoice number found.'}${V.file?' · '+esc(V.file):''}${V.ocr?' · read from a photo, so check every line':''}</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>On the invoice</th><th>Your item</th><th class="n">Units to add</th><th></th></tr></thead><tbody>${V.rows.map((r,i)=>{const it=item(r.pick);return `<tr><td>${esc(r.name)} <span class="small mute">${fmt(r.qty)} ${esc(r.unit)}</span></td><td><select data-inv="${i}" data-f="pick" aria-label="Item">${itemOpts(r.pick)}</select></td><td class="n"><input type="number" min="0" step="any" data-inv="${i}" data-f="units" value="${esc(r.units)}" aria-label="Units"> <span class="small mute">${esc(it?.unit||'')}</span></td><td>${HOW[r.how]||''}</td></tr>`}).join('')}</tbody></table></div>
+    <p class="small mute">Cases are turned into units using each item's case size. Change any number before adding.</p>
+    <label class="row small"><input type="checkbox" id="invKeep" ${V.keep?'checked':''} style="min-height:0"> Remember these matches</label>
+    <div class="row" style="margin-top:8px"><button class="pri" data-act="invGo" ${dis}>Add deliveries</button><button data-act="invCancel">Cancel</button></div></div>`}
+function ordersList(D){const os=(D.orders||[]).slice().reverse();if(!os.length)return'<p class="small mute">No orders.</p>';
+  return `<div class="scroll"><table><tbody>${os.slice(0,30).map(o=>`<tr><td>#${o.no}${o.source?` <span class="small mute">${esc(o.source)}</span>`:''}</td><td class="small">${o.lines.map(l=>l.q+' '+esc(l.name)).join(', ')}</td><td class="n">${moneyC(o.totalC)}</td><td><span class="pill ${o.status==='Done'?(o.refunded?'un':'ok'):o.status==='Cancelled'?'no':'no'}">${o.refunded?'Refunded':o.status==='Done'?'Sale':esc(o.status)}</span></td><td class="n">${o.status==='Done'&&!o.refunded?`<button data-act="refund" data-no="${o.no}" ${D.closed?'disabled':''}>Refund</button>`:''}</td></tr>`).join('')}</tbody></table></div><p class="small mute">A refund takes the money out of sales. The food was still used, so stock and usage keep it.</p>`}
+function importsList(d,D){if(!(D.imports||[]).length)return'';return `<p class="small"><b>Imported sales reports:</b> ${D.imports.map((b,i)=>`${esc(b.file)} <button class="del" data-act="rmImport" data-d="${esc(d)}" data-i="${i}">Remove</button>`).join(' ')}</p>`}
+
+/* ---------- photo counting ---------- */
+const PH={img:null,w:0,h:0,marks:[],dark:null,minPct:15,gray:null,item:null};
+function loadPhoto(src){const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight));PH.w=Math.round(im.naturalWidth*k);PH.h=Math.round(im.naturalHeight*k);const c=document.createElement('canvas');c.width=PH.w;c.height=PH.h;c.getContext('2d').drawImage(im,0,0,PH.w,PH.h);PH.img=c;PH.dark=null;autoCount();render();if(typeof src!=='string')URL.revokeObjectURL(im.src)};im.onerror=()=>toast('Could not open that photo');im.src=typeof src==='string'?src:URL.createObjectURL(src)}
+function autoCount(){
+  const W=320,k=W/PH.w,H=Math.max(1,Math.round(PH.h*k)),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(PH.img,0,0,W,H);
+  const px=x.getImageData(0,0,W,H).data,g=new Float32Array(W*H);for(let i=0;i<W*H;i++)g[i]=.299*px[i*4]+.587*px[i*4+1]+.114*px[i*4+2];
+  const b=new Float32Array(W*H);for(let y=0;y<H;y++)for(let X=0;X<W;X++){let s=0,n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=X+dx;if(yy>=0&&yy<H&&xx>=0&&xx<W){s+=g[yy*W+xx];n++}}b[y*W+X]=s/n}
+  const hist=new Array(256).fill(0);for(const v of b)hist[Math.min(255,v|0)]++;let tot=W*H,sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=0,th=128;for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;th=i}}
+  let border=0,bn=0;for(let X=0;X<W;X++){border+=b[X]+b[(H-1)*W+X];bn+=2}for(let y=0;y<H;y++){border+=b[y*W]+b[y*W+W-1];bn+=2}
+  if(PH.dark==null)PH.dark=border/bn>th;
+  let m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=PH.dark?(b[i]<th?1:0):(b[i]>th?1:0);
+  const er=a=>{const o=new Uint8Array(W*H);for(let y=1;y<H-1;y++)for(let X=1;X<W-1;X++){const i=y*W+X;o[i]=a[i]&&a[i-1]&&a[i+1]&&a[i-W]&&a[i+W]}return o};
+  const di=a=>{const o=new Uint8Array(W*H);for(let y=1;y<H-1;y++)for(let X=1;X<W-1;X++){const i=y*W+X;o[i]=a[i]||a[i-1]||a[i+1]||a[i-W]||a[i+W]?1:0}return o};
+  m=di(er(er(m)));
+  const lab=new Int32Array(W*H),comps=[],st=[];
+  for(let i=0;i<W*H;i++){if(!m[i]||lab[i])continue;let a=0,sx=0,sy=0,edge=false;st.push(i);lab[i]=1;
+    while(st.length){const j=st.pop(),y=(j/W)|0,X=j-y*W;a++;sx+=X;sy+=y;if(X===0||y===0||X===W-1||y===H-1)edge=true;
+      for(const nb of[j-1,j+1,j-W,j+W]){if(nb<0||nb>=W*H)continue;const ny=(nb/W)|0,nx=nb-ny*W;if(Math.abs(nx-X)>1)continue;if(m[nb]&&!lab[nb]){lab[nb]=1;st.push(nb)}}}
+    comps.push({a,x:sx/a,y:sy/a,edge})}
+  const big=W*H*.2,cand=comps.filter(c=>c.a>=12&&c.a<big);
+  const sizes=cand.map(c=>c.a).sort((p,q)=>p-q),med=sizes.length?sizes[Math.floor(sizes.length/2)]:0,min=med*PH.minPct/100;
+  const marks=[];for(const c of cand){if(c.a<min)continue;const n=c.a>med*1.7?Math.min(6,Math.round(c.a/med)):1;for(let j=0;j<n;j++){const ang=j*2.4,r=n>1?Math.sqrt(med)*.45:0;marks.push([Math.min(1,Math.max(0,(c.x+Math.cos(ang)*r)/W)),Math.min(1,Math.max(0,(c.y+Math.sin(ang)*r)/H))])}}
+  PH.marks=marks;PH.auto=marks.length;drawPhoto();updateCountUI();
+}
+function drawPhoto(){const cv=$('cv');if(!cv||!PH.img)return;cv.width=PH.w;cv.height=PH.h;const x=cv.getContext('2d');x.drawImage(PH.img,0,0);const r=Math.max(9,Math.min(PH.w,PH.h)/40);x.font=`800 ${Math.round(r*1.05)}px Figtree,sans-serif`;x.textAlign='center';x.textBaseline='middle';
+  PH.marks.forEach((p,i)=>{const X=p[0]*PH.w,Y=p[1]*PH.h;x.beginPath();x.arc(X,Y,r,0,7);x.fillStyle='#0a5cff';x.fill();x.lineWidth=2.5;x.strokeStyle='#fff';x.stroke();x.fillStyle='#fff';x.fillText(String(i+1),X,Y+1)})}
+function tapPhoto(e){const cv=$('cv');const rc=cv.getBoundingClientRect();const px=(e.clientX-rc.left)/rc.width,py=(e.clientY-rc.top)/rc.height;const r=Math.max(9,Math.min(PH.w,PH.h)/40)*1.4;
+  const hit=PH.marks.findIndex(p=>Math.hypot((p[0]-px)*PH.w,(p[1]-py)*PH.h)<r);if(hit>=0)PH.marks.splice(hit,1);else PH.marks.push([px,py]);drawPhoto();updateCountUI()}
+function updateCountUI(){const b=$('bigN');if(!b)return;const it=item(UI.cur);const n=PH.img?PH.marks.length:null;const sug=n??(lineFor(it,UI.day).prev?.n??0);
+  b.textContent=fmt(sug);$('srcN').textContent=PH.img?`${PH.marks.length} marked on the photo${PH.auto!=null?` (auto-count found ${PH.auto})`:''}`:'No photo yet: last count shown';
+  const st=it.unit&&/lb|kg|oz|gal|l$/i.test(it.unit)?0.5:1;$('opts').innerHTML=[sug-st,sug,sug+st].map((v,i)=>`<button ${i===1?'class="mid"':''} data-act="pick" data-v="${r1(Math.max(0,v))}" ${v<0?'disabled':''}>${fmt(Math.max(0,v))}</button>`).join('')}
+async function openCamera(){
+  const d=$('cam'),v=$('vid');
+  try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('none');const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=s;await v.play();d.showModal();
+    const stop=()=>{s.getTracks().forEach(t=>t.stop());v.srcObject=null;d.close()};
+    $('camCancel').onclick=stop;$('camShot').onclick=()=>{const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);stop();loadPhoto(c.toDataURL('image/jpeg',.9))}}
+  catch(e){toast('The camera is not available here. Use Upload photo, which opens the camera on phones.')}
+}
+
+let REC=null;
+function startVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast('Voice ordering is not available in this browser');
+  if(UI.listening&&REC){REC.stop();return}
+  REC=new SR();REC.lang='en-US';REC.interimResults=false;REC.maxAlternatives=1;
+  REC.onresult=e=>{const txt=Array.from(e.results).map(r=>r[0].transcript).join(' ');const r=parseOrder(txt);r.got.forEach(g=>addToTicket(g.id,g.q));UI.heard=txt;UI.miss=r.miss;render()};
+  REC.onerror=e=>{UI.listening=false;render();toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Voice is not allowed in this view. Type the order instead.':e.error==='no-speech'?"Didn't hear anything. Try again.":'Voice stopped: '+e.error)};
+  REC.onend=()=>{UI.listening=false;render()};
+  try{REC.start();UI.listening=true;render()}catch(e){toast('Could not start voice input')}
+}
+
+/* ---------- views ---------- */
+const TABS=[['home','Today'],['register','Register'],['kitchen','Kitchen'],['prep','Prep'],['count','Count'],['day','Day log'],['reports','Reports'],['items','Items'],['menu','Menu'],['data','Import and export']];
+function render(){
+  $('tabs').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" class="${UI.tab===k?'on':''}">${l}</button>`).join('');
+  $('day').value=UI.day;$('storeName').textContent=S.store?S.store+' · '+APP:APP;
+  const v=!S.account?signupView:({home,register,kitchen,prep,count,day,reports,items,menu,data}[UI.tab]||home);$('main').innerHTML=v();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge():'');$('tabs').hidden=!S.account;if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
+}
+function home(){
+  if(!S.items.length)return `<div class="hero"><div><h1>Kitchen inventory and food-cost math</h1><p class="mute" style="font-size:18px">Ring up orders by tap or voice, count stock on a count sheet or from photos, log deliveries and waste, and see live stock, food cost and what to order. Works with PAR or on its own. Everything you enter stays saved in this browser.</p>
+    <div class="row" style="margin-top:14px"><button class="pri" data-act="import">Import Excel or CSV</button><button data-tab="items">Add items by hand</button><button data-act="sample">Load a sample kitchen</button></div>
+    <p class="small mute" style="margin-top:10px">Start with your item list (name, unit, case size, cost, par). Templates are on the Import and export tab.</p></div>
+    <div class="panel soft"><div class="steps">${[['Import','Bring in your items and menu from Excel or CSV.'],['Count','Photograph a shelf. The counter marks each item; tap to fix.'],['Close','Log deliveries, waste and sales, then close the day.'],['Know','Usage, food cost, cost per plate and a suggested order.']].map(([a,b])=>`<div><h3>${a}</h3><p class="small">${b}</p></div>`).join('')}</div></div></div>`;
+  const D=S.days[UI.day],R=report(UI.day),counted=S.items.filter(i=>D?.counts?.[i.id]!=null).length,low=S.items.filter(i=>{const o=orderFor(i,UI.day);return o&&o.onHand<=num(i.reorder)});
+  return `<h1>${counted===S.items.length?(D?.closed?'Day closed':'All items counted'):`${S.items.length-counted} of ${S.items.length} items left to count`}</h1><p class="mute">${esc(UI.day)}${D?.closed?' · closed, counts locked':''}</p>
+   <div class="figs"><div class="fig key"><span class="small mute">Food cost</span><b>${R.fc==null?'–':R.fc.toFixed(1)+'%'}</b></div><div class="fig"><span class="small mute">Cost of goods used</span><b>${money(R.cogs)}</b></div><div class="fig"><span class="small mute">Food sales</span><b>${money(R.sales)}</b></div><div class="fig"><span class="small mute">Waste</span><b>${money(R.waste)}</b></div><div class="fig"><span class="small mute">Unaccounted</span><b class="${R.unacc>0.005?'bad':''}">${money(R.unacc)}</b></div></div>
+   ${R.fc==null?'<p class="small mute">Food cost needs sales for the day and a count from an earlier day.</p>':''}
+   <div class="row" style="margin:14px 0"><button class="pri" data-tab="register">Open register</button><button data-tab="count">Count stock</button><button data-tab="day">Log deliveries, waste, sales</button><button data-tab="reports">See reports</button></div>
+   <h2>Live stock</h2><p class="small mute">Last count, plus deliveries, minus what register sales and waste used since. Count to correct it.</p><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">On hand now</th><th class="n">Reorder at</th><th>From</th></tr></thead><tbody>${S.items.map(it=>{const L=liveStock(it,UI.day);return `<tr><td><b>${esc(it.name)}</b></td><td class="n ${L&&L.n<=num(it.reorder)?'bad':''}">${L?fmt(L.n)+' '+esc(it.unit):'–'}</td><td class="n">${fmt(num(it.reorder))}</td><td class="small mute">${L?esc(L.src):'No count yet'}</td></tr>`}).join('')}</tbody></table></div>
+   <h2>Low stock</h2>${low.length?`<p>${low.map(i=>`<b>${esc(i.name)}</b>`).join(', ')} ${low.length>1?'are':'is'} at or below the reorder point.</p>`:'<p class="mute">Nothing at or below its reorder point.</p>'}`;
+}
+function countSheet(){
+  const D=dayRec(UI.day),areas=['All',...new Set(S.items.map(i=>i.area).filter(Boolean))],list=S.items.filter(i=>UI.area==='All'||i.area===UI.area),done=S.items.filter(i=>D.counts[i.id]&&!D.counts[i.id].unsure).length,dis=D.closed?'disabled':'';
+  return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">Count: ${done} of ${S.items.length} done</h1><div class="row"><button class="pri" data-act="mode" data-m="sheet">Count sheet</button><button data-act="mode" data-m="photo">Photo count</button></div></div>
+   ${D.closed?'<p class="note" style="margin-top:10px">This day is closed, so counts are locked. Reopen it on the Day log tab to change them.</p>':''}
+   <div class="row" style="margin:12px 0"><label for="area" class="small mute">Area</label><select id="area">${areas.map(a=>`<option ${a===UI.area?'selected':''}>${esc(a)}</option>`).join('')}</select><span class="small mute">Type a number or use − and +. Each count saves as you go.</span></div>
+   <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Area</th><th class="n">Last count</th><th>Count for ${esc(UI.day)}</th><th></th></tr></thead><tbody>${list.map(it=>{const c=D.counts[it.id],p=prevCount(it.id,UI.day),st=/lb|kg|oz|gal|l$/i.test(it.unit||'')?0.5:1;return `<tr><td><b>${esc(it.name)}</b> <span class="small mute">${esc(it.unit)}</span></td><td class="small mute">${esc(it.area||'')}</td><td class="n">${p?fmt(p.n):'–'}</td><td><div class="row" style="flex-wrap:nowrap"><button data-act="step" data-id="${esc(it.id)}" data-d="${-st}" aria-label="Less ${esc(it.name)}" ${dis}>−</button><input type="number" min="0" step="any" inputmode="decimal" id="cs-${esc(it.id)}" data-cs="${esc(it.id)}" value="${c?c.n:''}" placeholder="${p?fmt(p.n):'0'}" aria-label="Count ${esc(it.name)}" ${dis}><button data-act="step" data-id="${esc(it.id)}" data-d="${st}" aria-label="More ${esc(it.name)}" ${dis}>+</button></div></td><td>${c?(c.unsure?'<span class="pill un">Recount</span>':'<span class="pill ok">Saved</span>'):'<span class="pill no">Not counted</span>'}</td></tr>`}).join('')}</tbody></table></div>
+   <div class="row" style="margin-top:14px"><button class="pri" data-tab="day">Next: deliveries, waste, close the day</button></div>`;
+}
+function count(){
+  if(!S.items.length)return emptyItems();
+  if(UI.countMode!=='photo')return countSheet();
+  const D=dayRec(UI.day),areas=['All',...new Set(S.items.map(i=>i.area).filter(Boolean))];if(!item(UI.cur))UI.cur=S.items[0].id;
+  const list=S.items.filter(i=>UI.area==='All'||i.area===UI.area),it=item(UI.cur),c=D.counts[it.id],L=lineFor(it,UI.day);
+  return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">Photo count</h1><div class="row"><button data-act="mode" data-m="sheet">Count sheet</button><label for="area" class="small mute">Area</label><select id="area">${areas.map(a=>`<option ${a===UI.area?'selected':''}>${esc(a)}</option>`).join('')}</select></div></div>
+   ${D.closed?'<p class="note" style="margin-top:10px">This day is closed, so counts are locked. Reopen it on the Day log tab to change them.</p>':''}
+   <div class="grid2" style="margin-top:14px"><div>
+    <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">${esc(it.name)}</h2><span class="small mute">${esc(it.area||'')} · counted in ${esc(it.unit||'each')}</span></div>
+    <div class="stage">${PH.img&&PH.item===it.id?'<canvas id="cv" aria-label="Photo with count markers. Tap to add or remove a marker."></canvas>':'<div class="empty">Take or upload a photo of this item, shot from above on a plain surface if you can.</div>'}</div>
+    <div class="row" style="margin-top:10px"><button class="pri" data-act="camera">Take photo</button><button data-act="upload">Upload photo</button>${PH.img&&PH.item===it.id?`<button data-act="recount">Auto-count again</button><button data-act="flip">Items are ${PH.dark?'darker':'lighter'} than background</button><button data-act="clearmarks">Clear marks</button>`:''}</div>
+    ${PH.img&&PH.item===it.id?`<div class="row" style="margin-top:8px"><label for="minp" class="small mute">Ignore spots smaller than</label><input id="minp" type="range" min="0" max="80" step="5" value="${PH.minPct}" style="width:160px;min-height:auto"><span class="small mute">${PH.minPct}% of a typical item</span></div>`:''}
+    <p class="note" style="margin-top:10px">Auto-count finds separate items that stand out from the background, best shot from above on a plain surface. It can miss items that touch or overlap and can count labels or shadows. Tap the photo to add a missed item, or tap a blue dot to remove a wrong one. The photo isn't saved.</p>
+   </div><div>
+    <div class="panel"><p class="small mute" style="margin:0">Count for ${esc(UI.day)}</p><div class="row"><span class="big" id="bigN">${c?fmt(c.n):'–'}</span><span class="small mute" id="srcN">${L.prev?`Last count ${fmt(L.prev.n)} on ${esc(L.prev.day)}`:'No earlier count'}</span></div>
+     <div class="opts" id="opts"></div>
+     <div class="row"><label for="cases" class="small mute">Cases</label><input id="cases" type="number" min="0" step="1" inputmode="numeric"><span class="small mute">× ${fmt(num(it.caseSize)||1)} +</span><label for="loose" class="small mute">Loose</label><input id="loose" type="number" min="0" step="any" inputmode="decimal"><button data-act="pickcases" ${D.closed?'disabled':''}>Save</button></div>
+     <div class="row" style="margin-top:10px"><button data-act="unsure" ${D.closed?'disabled':''}>Not sure, recount later</button>${c?`<span class="pill ${c.unsure?'un':'ok'}">${c.unsure?'Recount':'Saved '+fmt(c.n)}</span>`:''}</div></div>
+    <h2>Items</h2><div class="list">${list.map(x=>{const cc=D.counts[x.id];return `<button class="li ${x.id===UI.cur?'cur':''}" data-act="sel" data-id="${esc(x.id)}"><span>${esc(x.name)}</span>${cc?`<span class="pill ${cc.unsure?'un':'ok'}">${cc.unsure?'Recount':fmt(cc.n)}</span>`:'<span class="pill no">Not counted</span>'}</button>`}).join('')}</div>
+   </div></div>`;
+}
+const WORDN={a:1,an:1,one:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,dozen:12};
+const FILL=new Set(['i','ill','get','have','can','please','want','like','would','give','me','order','of','the','with','some','need','let','lemme','could','im','gonna','go','an','a','uh','um','will','wanna','lets','ok','okay','yeah','just','add','another','more','get']);
+const sing=w=>w.length>3?w.replace(/(es|s)$/,''):w;
+function parseOrder(text){
+  const t=String(text).toLowerCase().replace(/'/g,'').replace(/[^a-z0-9.\s,&-]/g,' ');
+  const segs=t.split(/,|\band\b|\bplus\b|&|\balso\b|\bthen\b/).map(x=>x.trim()).filter(Boolean),got=[],miss=[];
+  for(const seg of segs){
+    const toks=seg.split(/\s+/).filter(Boolean);let q=1,qs=false;const rest=[];
+    for(const w of toks){if(/^\d+$/.test(w)&&!qs){q=+w;qs=true}else if(WORDN[w]&&!qs&&!(w==='for'&&rest.length)){q=WORDN[w];qs=true}else if(!FILL.has(w))rest.push(sing(w))}
+    if(!rest.length)continue;const sc=scoreMenu(rest);
+    if(sc.length)got.push({id:sc[0].m.id,q});else miss.push(seg)}
+  return{got,miss};
+}
+function addToTicket(id,q){const l=UI.ticket.find(x=>x.id===id);if(l){l.q+=q;if(l.q<=0)UI.ticket=UI.ticket.filter(x=>x!==l)}else if(q>0)UI.ticket.push({id,q})}
+function register(){
+  if(!S.menu.length)return `<h1>Register</h1><p>The register sets itself up from your menu. Add your menu from a photo, a PDF, pasted text or a spreadsheet, and the buttons and sections appear here.</p><div class="row"><button class="pri" data-tab="menu">Add my menu</button><button data-act="import">Import a spreadsheet</button></div>`;
+  const D=dayRec(UI.day),dish=id=>S.menu.find(m=>m.id===id),sub=UI.ticket.reduce((a,l)=>a+num(dish(l.id)?.priceC)*l.q,0),tax=Math.round(sub*num(S.tax)/100),voiceOK=!!(window.SpeechRecognition||window.webkitSpeechRecognition),ords=D.orders||[];
+  return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">Register</h1><span class="small mute">${ords.length} order${ords.length===1?'':'s'} today · ${moneyC(ords.filter(o=>o.status!=='Cancelled').reduce((a,o)=>a+num(o.totalC),0))} · <button data-act="gotoPaste">Paste an order</button></span></div>
+   <div class="grid2" style="margin-top:14px"><div>
+    <div class="row" style="margin-bottom:12px">${voiceOK?`<button class="pri" data-act="voice">${UI.listening?'Listening… tap to stop':'Voice order'}</button>`:''}<input id="typed" placeholder="Or type: 2 cheeseburgers and a fries" aria-label="Type an order" style="flex:1;min-width:200px"><button data-act="typedGo">Add</button></div>
+    ${UI.heard?`<p class="note">Heard: “${esc(UI.heard)}”${UI.miss?.length?` · didn't catch: ${esc(UI.miss.join(', '))}`:''}</p>`:voiceOK?'':`<p class="note">Voice ordering isn't available in this browser or view. Typed orders work the same way.</p>`}
+    ${(()=>{const cats=[...new Set(S.menu.map(m=>m.category||'').filter(Boolean))];return cats.length>1?`<div class="row" style="margin-top:12px" role="group" aria-label="Menu sections"><button data-act="regCat" data-c="" class="${!UI.regCat?'pri':''}">All</button>${cats.map(c=>`<button data-act="regCat" data-c="${esc(c)}" class="${UI.regCat===c?'pri':''}">${esc(c)}</button>`).join('')}</div>`:''})()}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px">${S.menu.filter(m=>!UI.regCat||m.category===UI.regCat).map(m=>`<button data-act="addDishT" data-id="${esc(m.id)}" style="min-height:84px;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:12px"><span>${esc(m.name)}</span><span class="small mute">${moneyC(m.priceC)}</span></button>`).join('')}</div>
+   </div><div class="panel">
+    <h2 style="margin-top:0">Ticket</h2>${UI.ticket.length?`<table><tbody>${UI.ticket.map(l=>{const m=dish(l.id);return `<tr><td>${esc(m?.name||'')}</td><td class="n"><div class="row" style="flex-wrap:nowrap;justify-content:flex-end"><button data-act="tq" data-id="${esc(l.id)}" data-d="-1" aria-label="One less">−</button><b style="min-width:24px;text-align:center">${l.q}</b><button data-act="tq" data-id="${esc(l.id)}" data-d="1" aria-label="One more">+</button></div></td><td class="n">${moneyC(num(m?.priceC)*l.q)}</td></tr>`}).join('')}</tbody></table>`:'<p class="mute">Tap dishes, say an order, or type one.</p>'}
+    <div class="row" style="justify-content:space-between;margin-top:10px"><span class="mute">Subtotal</span><b>${moneyC(sub)}</b></div>
+    <div class="row" style="justify-content:space-between"><label for="taxIn" class="mute">Tax %</label><input id="taxIn" type="number" min="0" step="0.01" value="${esc(S.tax||0)}" style="width:90px"></div>
+    <div class="row" style="justify-content:space-between;margin:6px 0 12px"><span style="font-weight:800;font-size:20px">Total</span><span style="font-weight:800;font-size:28px">${moneyC(sub+tax)}</span></div>
+    <div class="row" style="margin-bottom:10px"><input id="who" placeholder="Name for pickup (optional)" aria-label="Name for pickup" value="${esc(UI.who||'')}" style="flex:1"></div>
+    <div class="row"><button class="pri" data-act="sendOrder" ${UI.ticket.length?'':'disabled'} style="flex:1">Send to kitchen</button><button data-act="clearTicket" ${UI.ticket.length?'':'disabled'}>Clear</button></div>
+    <p class="small mute" style="margin-top:10px">Take payment on your card reader for now. An order counts as a sale, and takes stock off, once the kitchen marks it picked up.</p>
+   </div></div>`;
+}
+function kitchen(){
+  const D=dayRec(UI.day),open=(D.orders||[]).filter(o=>o.status!=='Done'&&o.status!=='Cancelled'),lab={New:'Start',Preparing:'Mark ready',Ready:'Picked up'};
+  return `<h1>Kitchen: ${open.length} open order${open.length===1?'':'s'}</h1><p class="small mute">Orders from the register show here. Tap to move each one along.</p>
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px">${open.map(o=>{const mins=Math.floor((Date.now()-new Date(o.t))/60000);return `<div class="panel ${o.status==='Ready'?'soft':''}"><div class="row" style="justify-content:space-between"><h3 style="margin:0">#${o.no}</h3><span class="pill ${mins>=10?'bad':o.status==='Ready'?'ok':'no'}">${o.status==='Ready'?'Ready for pickup':esc(o.status)} · ${mins} min</span></div>${o.who||o.source?`<p class="small mute" style="margin:4px 0 0">${esc([o.who,o.source].filter(Boolean).join(' · '))}</p>`:''}<ul style="padding-left:18px;margin:10px 0">${o.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.name)}${l.mods?.length?`<div class="small mute">${esc(l.mods.join(', '))}</div>`:''}</li>`).join('')}</ul><div class="row"><button class="pri" data-act="bump" data-no="${o.no}" style="flex:1">${lab[o.status]}</button><button class="del" data-act="cancelOrder" data-no="${o.no}">Cancel</button></div></div>`}).join('')||'<p class="mute">No open orders.</p>'}</div>`;
+}
+
+function emptyItems(){return `<h1>No items yet</h1><p>Add your stock items first, by hand or from an Excel or CSV file.</p><div class="row"><button class="pri" data-act="import">Import Excel or CSV</button><button data-tab="items">Add items by hand</button></div>`}
+function day(){
+  if(!S.items.length)return emptyItems();
+  const D=dayRec(UI.day),opts=S.items.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join(''),dis=D.closed?'disabled':'';
+  const lst=(arr,kind)=>arr.length?`<div class="scroll"><table><tbody>${arr.map((x,i)=>`<tr><td>${esc(item(x.item)?.name||'Removed item')}</td><td class="n">${fmt(x.qty)} ${esc(item(x.item)?.unit||'')}</td>${kind==='waste'?`<td>${esc(x.why)}</td>`:''}<td class="n"><button class="del" data-act="rm-${kind}" data-i="${i}" ${dis}>Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="small mute">None logged.</p>';
+  return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">${esc(UI.day)}</h1>${D.closed?`<span class="row"><span class="pill ok">Closed</span><button data-act="reopen">Reopen day</button></span>`:`<button class="pri" data-act="close">Close the day</button>`}</div>
+   <p class="mute">Closing locks the day's counts and records it in the change log.</p>
+   <div class="grid2"><div>
+    <h2>Deliveries received</h2><div class="row"><select id="rI" aria-label="Item">${opts}</select><input id="rQ" type="number" min="0" step="any" placeholder="Units" aria-label="Units received"><button data-act="addRecv" ${dis}>Add</button></div>${UI.ocrBusy?'<p class="note">Reading the photo… <span id="ocrPct">'+(UI.ocrPct||0)+'%</span>. The first time can take a minute while the reader downloads.</p>':''}${invoicePanel(dis)}${lst(D.received,'received')}
+    <h2>Waste</h2><div class="row"><select id="wI" aria-label="Item">${opts}</select><input id="wQ" type="number" min="0" step="any" placeholder="Units" aria-label="Units wasted"><select id="wW" aria-label="Reason"><option>Dropped</option><option>Expired</option><option>Burned</option><option>Comped</option><option>Other</option></select><button data-act="addWaste" ${dis}>Add</button></div>${lst(D.waste,'waste')}
+   </div><div>
+    <h2>Sales by dish</h2>${S.menu.length?(()=>{const all=soldMap(UI.day);return `<div class="scroll"><table><thead><tr><th>Dish</th><th class="n">Typed in</th><th class="n">Total sold</th></tr></thead><tbody>${S.menu.map(m=>`<tr><td>${esc(m.name)}</td><td class="n"><input type="number" min="0" step="1" id="sold-${esc(m.id)}" data-sold="${esc(m.id)}" value="${D.sales[m.id]??''}" aria-label="Sold ${esc(m.name)}"></td><td class="n">${fmt(all[m.id]||0)}</td></tr>`).join('')}</tbody></table></div><p class="small mute">Total sold adds what you type here, orders picked up today and imported sales reports. Import a report on the Import and export tab.</p>${importsList(UI.day,D)}`})():'<p class="mute">Add dishes on the Menu tab to enter sales.</p>'}
+    <h2>Orders</h2>${ordersList(D)}
+   </div></div>
+   <h2>Change log</h2>${S.log.length?`<div class="scroll"><table><tbody>${S.log.slice(0,15).map(l=>`<tr><td class="small mute" style="white-space:nowrap">${esc(new Date(l.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</td><td>${esc(l.what)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small mute">Nothing yet.</p>'}`;
+}
+function reports(){
+  if(!S.items.length)return emptyItems();
+  const R=report(UI.day);
+  return `<h1>Food cost ${R.fc==null?'needs more data':R.fc.toFixed(1)+'%'}</h1><p class="mute">${esc(UI.day)} · usage for ${R.complete} of ${S.items.length} items (each needs a count today and an earlier one)</p>
+   <div class="figs"><div class="fig key"><span class="small mute">Food cost</span><b>${R.fc==null?'–':R.fc.toFixed(1)+'%'}</b></div><div class="fig"><span class="small mute">Cost of goods used</span><b>${money(R.cogs)}</b></div><div class="fig"><span class="small mute">Food sales</span><b>${money(R.sales)}</b></div><div class="fig"><span class="small mute">Waste</span><b>${money(R.waste)}</b></div><div class="fig"><span class="small mute">Unaccounted</span><b class="${R.unacc>0.005?'bad':''}">${money(R.unacc)}</b></div></div>
+   <h2>Usage and variance</h2><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">Start</th><th class="n">Received</th><th class="n">End</th><th class="n">Used</th><th class="n">Expected</th><th class="n">Waste</th><th class="n">Unaccounted</th><th class="n">Cost used</th></tr></thead><tbody>${R.lines.map(l=>`<tr><td><b>${esc(l.it.name)}</b> <span class="small mute">${esc(l.it.unit)}</span></td><td class="n">${l.prev?fmt(l.prev.n):'–'}</td><td class="n">${fmt(l.recv)}</td><td class="n">${l.end!=null?fmt(l.end):'–'}</td><td class="n">${l.used!=null?fmt(l.used):'–'}</td><td class="n">${fmt(l.ex)}</td><td class="n">${fmt(l.w)}</td><td class="n ${l.unacc!=null&&Math.abs(l.unacc)>=0.5?'bad':''}">${l.unacc!=null?(l.unacc>0?'+':'')+fmt(l.unacc):'–'}</td><td class="n">${l.cost!=null?money(l.cost):'–'}</td></tr>`).join('')}</tbody></table></div>
+   <p class="small mute">Used = start + received − end. Expected = dishes sold × recipe amounts. Unaccounted = used − expected − waste.</p>
+   <div class="grid2"><div><h2>Suggested order</h2><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">On hand</th><th class="n">Par</th><th class="n">Order</th><th class="n">Est. cost</th></tr></thead><tbody>${S.items.map(it=>{const o=orderFor(it,UI.day);return `<tr><td>${esc(it.name)}${o&&o.onHand<=num(it.reorder)?' <span class="pill bad">Low</span>':''}</td><td class="n">${o?fmt(o.onHand):'–'}</td><td class="n">${fmt(num(it.par))}</td><td class="n">${o?(o.cases?`<b>${o.cases}</b> case${o.cases>1?'s':''}`:'–'):'Count first'}</td><td class="n">${o&&o.cases?money(o.cost):''}</td></tr>`}).join('')}</tbody></table></div><div class="row" style="margin-top:8px"><label class="small mute" for="coverIn">Days of use to cover</label><input id="coverIn" type="number" min="0" step="0.5" value="${esc(S.cover??1)}"></div><p class="small mute">Order = par + average daily use × days to cover − on hand, rounded up to whole cases. With no par set, it covers just the days of use. On hand is today's count, or live stock if today isn't counted.</p></div>
+   <div><h2>Cost per plate</h2>${S.menu.length?`<div class="scroll"><table class="stack"><thead><tr><th>Dish</th><th class="n">Plate cost</th><th class="n">Price</th><th class="n">Margin</th></tr></thead><tbody>${S.menu.map(m=>{const pc=plateCost(m);return `<tr><td>${esc(m.name)}</td><td class="n">${money(pc)}</td><td class="n">${moneyC(m.priceC)}</td><td class="n">${num(m.priceC)?Math.round((m.priceC/100-pc)/(m.priceC/100)*100)+'%':'–'}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="mute">Add dishes and recipes on the Menu tab.</p>'}</div></div>
+   <div class="row" style="margin-top:18px"><button class="pri" data-act="exReport">Save report (.xlsx)</button><button data-act="exCountCsv">Save count (.csv)</button></div>`;
+}
+function items(){
+  return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">Items (${S.items.length})</h1><div class="row"><label for="storeIn" class="small mute">Store name</label><input id="storeIn" value="${esc(S.store)}" placeholder="Your restaurant"></div></div>
+   <div class="panel soft" style="margin:14px 0"><div class="row"><input id="nName" placeholder="Item name" aria-label="Item name"><input id="nUnit" placeholder="Unit (each, lb)" aria-label="Unit" style="width:130px"><input id="nCase" type="number" min="1" placeholder="Case" aria-label="Case size"><input id="nCost" type="number" min="0" step="0.01" placeholder="Cost" aria-label="Cost per unit"><input id="nPar" type="number" min="0" placeholder="Par" aria-label="Par"><input id="nArea" placeholder="Area" aria-label="Area" style="width:130px"><button class="pri" data-act="addItem">Add item</button></div></div>
+   ${S.items.length?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Unit</th><th class="n">Case size</th><th class="n">Cost per unit</th><th class="n">Par</th><th class="n">Reorder at</th><th>Area</th><th></th></tr></thead><tbody>${S.items.map(it=>`<tr><td><input class="w" data-it="${esc(it.id)}" data-f="name" value="${esc(it.name)}" aria-label="Name"></td><td><input data-it="${esc(it.id)}" data-f="unit" value="${esc(it.unit)}" style="width:90px" aria-label="Unit"></td><td class="n"><input type="number" min="1" data-it="${esc(it.id)}" data-f="caseSize" value="${esc(it.caseSize)}" aria-label="Case size"></td><td class="n"><input type="number" min="0" step="0.01" data-it="${esc(it.id)}" data-f="cost" value="${esc(it.cost)}" aria-label="Cost"></td><td class="n"><input type="number" min="0" data-it="${esc(it.id)}" data-f="par" value="${esc(it.par)}" aria-label="Par"></td><td class="n"><input type="number" min="0" data-it="${esc(it.id)}" data-f="reorder" value="${esc(it.reorder)}" aria-label="Reorder point"></td><td><input data-it="${esc(it.id)}" data-f="area" value="${esc(it.area)}" style="width:120px" aria-label="Area"></td><td><button class="del" data-act="delItem" data-id="${esc(it.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">No items yet.</p>'}`;
+}
+function menu(){
+  const opts=sel=>S.items.map(i=>`<option value="${esc(i.id)}" ${i.id===sel?'selected':''}>${esc(i.name)}</option>`).join('');
+  return `<h1>Menu (${S.menu.length})</h1>${menuImportPanel()}<div class="panel soft" style="margin:14px 0"><div class="row"><input id="dName" placeholder="Dish name" aria-label="Dish name"><input id="dPrice" type="number" min="0" step="0.01" placeholder="Price" aria-label="Price"><button class="pri" data-act="addDish">Add dish</button><button data-act="import">Import a spreadsheet</button></div></div>
+   ${S.menu.map(m=>`<div class="panel" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><div class="row"><input data-dish="${esc(m.id)}" data-f="name" value="${esc(m.name)}" aria-label="Dish name"><label class="small mute">Price</label><input type="number" min="0" step="0.01" data-dish="${esc(m.id)}" data-f="price" value="${(num(m.priceC)/100).toFixed(2)}" aria-label="Price"><label class="small mute">Section</label><input data-dish="${esc(m.id)}" data-f="category" value="${esc(m.category||'')}" placeholder="Burgers" style="width:130px" aria-label="Menu section"></div><span class="small mute">Plate cost ${money(plateCost(m))}</span></div>
+     <div class="scroll" style="margin-top:8px"><table><tbody>${m.recipe.map((r,i)=>`<tr><td><select data-rec="${esc(m.id)}" data-i="${i}" data-f="item" aria-label="Ingredient">${opts(r.item)}</select></td><td class="n"><input type="number" min="0" step="any" data-rec="${esc(m.id)}" data-i="${i}" data-f="qty" value="${esc(r.qty)}" aria-label="Amount"> <span class="small mute">${esc(item(r.item)?.unit||'')}</span></td><td class="n"><button class="del" data-act="rmRec" data-id="${esc(m.id)}" data-i="${i}">Remove</button></td></tr>`).join('')}</tbody></table></div>
+     <div class="row" style="margin-top:8px"><button data-act="addRec" data-id="${esc(m.id)}" ${S.items.length?'':'disabled'}>Add ingredient</button><button class="del" data-act="delDish" data-id="${esc(m.id)}">Delete dish</button></div></div>`).join('')||'<p class="mute">No dishes yet.</p>'}`;
+}
+function data(){
+  const I=UI.imp;
+  const imp=I?`<div class="panel" style="margin:14px 0"><h2 style="margin-top:0">Importing ${esc(I.name)}</h2><p class="small mute">${I.rows.length-1} rows. Check what each column means, then import. Rows that match an existing name update it.</p>
+     <div class="row"><label for="kind" class="small mute">This file has</label><select id="kind">${Object.entries(KIND).map(([k,v])=>`<option value="${k}" ${k===I.kind?'selected':''}>${v.label}</option>`).join('')}</select></div>
+     <div class="row" style="margin-top:10px">${Object.keys(KIND[I.kind].cols).map(k=>`<label class="small" style="display:grid;gap:4px">${{name:'Item name',unit:'Unit',caseSize:'Case size',cost:'Cost',par:'Par',reorder:'Reorder at',area:'Area',dish:'Dish',price:'Price',ingredient:'Ingredient',qty:'Amount',count:'Count',sold:'Sold',date:'Date',category:'Category'}[k]}<select data-map="${k}"><option value="">Not in file</option>${I.h.map((h,i)=>`<option value="${i}" ${I.map[k]===i?'selected':''}>${esc(h||'Column '+(i+1))}</option>`).join('')}</select></label>`).join('')}</div>
+     ${I.kind==='sales'?`<div class="row" style="margin-top:10px"><label class="small" style="display:grid;gap:4px">Report ID, if it has one<input id="impRef" value="${esc(I.ref||'')}" placeholder="Optional"></label></div><p class="small mute">A sales report is totals. It adds to sales for its days and never goes to the kitchen screen.</p>`:''}
+     <div class="scroll" style="margin-top:12px"><table><thead><tr>${I.h.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${I.rows.slice(1,6).map(r=>`<tr>${I.h.map((_,i)=>`<td>${esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+     <div class="row" style="margin-top:12px"><button class="pri" data-act="doImport">${I.kind==='sales'?'Check the sales':'Import '+(I.rows.length-1)+' rows'}</button><button data-act="cancelImport">Cancel</button></div></div>`:'';
+  const cp=UI.copy?`<div class="panel" style="margin:14px 0"><h3>${esc(UI.copy.name)}</h3><p class="small mute">This view blocked the download. Copy the text and paste it into a spreadsheet, or open the app on its own site to save files.</p><textarea readonly id="copyT">${esc(UI.copy.text)}</textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="copy">Copy</button><button data-act="closeCopy">Close</button></div></div>`:'';
+  return `<h1>Import and export</h1>${imp}${salesReview()}${cp}
+   <div style="margin:14px 0" id="paste">${pastePanel()}</div>
+   <div class="grid2"><div class="panel"><h2 style="margin-top:0">Import</h2><p>Excel (.xlsx) or CSV. The first row must be headers. The first sheet is read.</p><button class="pri" data-act="import">Choose a file</button>
+     <h3 style="margin-top:18px">Templates</h3><div class="row"><button data-act="tpl" data-k="items">Items template</button><button data-act="tpl" data-k="menu">Menu template</button><button data-act="tpl" data-k="counts">Counts template</button><button data-act="tpl" data-k="sales">Sales template</button></div></div>
+   <div class="panel"><h2 style="margin-top:0">Export for ${esc(UI.day)}</h2><div class="row"><button class="pri" data-act="exCountXlsx">Count (.xlsx)</button><button data-act="exCountCsv">Count (.csv)</button><button data-act="exR365">Restaurant365 count (.csv)</button><button data-act="exReport">Full report (.xlsx)</button><button data-act="exOrder">Order (.csv)</button></div>
+     <p class="small mute" style="margin-top:8px">Restaurant365's count import takes item ID, item name and quantity with no header row. A PAR Data Central template needs a sample export from your store.</p>
+     <h3 style="margin-top:18px">Backup</h3><div class="row"><button data-act="backup">Save backup (.json)</button><button data-act="restore">Restore backup</button><button class="del" data-act="wipe">Erase all data</button></div></div></div>
+   <p class="small mute" style="margin-top:18px">Photo reading uses Tesseract.js, open source under the Apache License 2.0. Its license is in vendor/tesseract/LICENSE.txt.</p>`;
+}
+
+/* ---------- export builders ---------- */
+const countRows=()=>{const D=S.days[UI.day]||{counts:{}};return [['Item ID','Item','Unit','Count','Area','Counted at'],...S.items.map(it=>{const c=D.counts?.[it.id];return [it.id.toUpperCase(),it.name,it.unit,c?c.n:'',it.area||'',c?new Date(c.t).toLocaleString():'']})]};
+const usageRows=()=>{const R=report(UI.day);return [['Item','Unit','Start','Received','End','Used','Expected','Waste','Unaccounted','Cost per unit','Cost used'],...R.lines.map(l=>[l.it.name,l.it.unit,l.prev?l.prev.n:'',l.recv,l.end??'',l.used??'',r1(l.ex),l.w,l.unacc!=null?r1(l.unacc):'',num(l.it.cost),l.cost!=null?r1(l.cost):'']),[],['Food sales',r1(R.sales)],['Cost of goods used',r1(R.cogs)],['Food cost %',R.fc==null?'':r1(R.fc)]]};
+const orderRows=()=>[['Item','On hand','Par','Cases','Case size','Units','Est. cost'],...S.items.map(it=>{const o=orderFor(it,UI.day);return o&&o.cases?[it.name,o.onHand,num(it.par),o.cases,num(it.caseSize)||1,o.units,r1(o.cost)]:null}).filter(Boolean)];
+const TPL={items:[['Item','Unit','Case size','Cost','Par','Reorder at','Area'],['Burger buns','each',48,0.32,60,30,'Dry storage']],menu:[['Dish','Price','Ingredient','Amount','Category'],['Classic burger',8.99,'Burger buns',1,'Burgers'],['','', 'Beef patties 4 oz',1,'']],counts:[['Item','Count'],['Burger buns',66]],sales:[['Dish','Sold'],['Classic burger',22]]};
+const stamp=()=>(S.store?slug(S.store)+'-':'')+UI.day;
+
+/* ---------- sample ---------- */
+function loadSample(){
+  const it=(name,unit,caseSize,cost,par,reorder,area)=>({id:slug(name),name,unit,caseSize,cost,par,reorder,area});
+  S.items=[it('Burger buns','each',48,.32,60,30,'Dry storage'),it('Beef patties 4 oz','each',40,1.1,80,40,'Freezer'),it('American cheese','slice',160,.18,120,60,'Walk-in'),it('Fries','lb',30,.85,60,30,'Freezer'),it('Pancake mix','lb',25,.6,25,10,'Dry storage'),it('Chicken tenders','each',100,.55,120,60,'Freezer')];
+  S.menu=[{id:'classic-burger',name:'Classic burger',priceC:899,recipe:[{item:'burger-buns',qty:1},{item:'beef-patties-4-oz',qty:1}]},{id:'cheeseburger',name:'Cheeseburger',priceC:949,recipe:[{item:'burger-buns',qty:1},{item:'beef-patties-4-oz',qty:1},{item:'american-cheese',qty:1}]},{id:'pancake-stack',name:'Pancake stack',priceC:749,recipe:[{item:'pancake-mix',qty:.25}]},{id:'fries',name:'Fries',priceC:349,recipe:[{item:'fries',qty:.4}]},{id:'chicken-tenders',name:'Chicken tenders (4 pc)',priceC:999,recipe:[{item:'chicken-tenders',qty:4},{item:'fries',qty:.3}]}];
+  const d=new Date(UI.day+'T12:00:00');d.setDate(d.getDate()-1);const y=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  S.days[y]={counts:{'burger-buns':{n:72},'beef-patties-4-oz':{n:90},'american-cheese':{n:150},'fries':{n:55},'pancake-mix':{n:18},'chicken-tenders':{n:110}},received:[],waste:[],sales:{},orders:[],imports:[],closed:true};
+  for(const k of Object.keys(S.days[y].counts))S.days[y].counts[k].t=d.toISOString();
+  const D=dayRec(UI.day);D.received=[{item:'burger-buns',qty:48},{item:'beef-patties-4-oz',qty:40},{item:'fries',qty:30}];D.waste=[{item:'burger-buns',qty:2,why:'Expired'}];D.sales={'classic-burger':22,'cheeseburger':30,'pancake-stack':40,'fries':35,'chicken-tenders':18};
+  D.orders=D.orders||[];if(!S.store)S.store='Sample diner';log('Loaded the sample kitchen');
+}
+
+/* ---------- events ---------- */
+const setCount=(n,extra={})=>{const D=dayRec(UI.day);if(D.closed)return toast('This day is closed');const it=item(UI.cur);D.counts[it.id]={n,t:new Date().toISOString(),photo:!!(PH.img&&PH.item===it.id),...extra};log(`${extra.unsure?'Flagged for recount':'Counted'} ${it.name}${extra.unsure?'':': '+fmt(n)+' '+(it.unit||'')}`);
+  const list=S.items.filter(i=>UI.area==='All'||i.area===UI.area);const nx=list.find(i=>!D.counts[i.id]);if(nx&&!extra.unsure){UI.cur=nx.id;PH.img=null}render();toast(extra.unsure?'Marked for recount':`Saved ${fmt(n)}`)};
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button,canvas');if(!b)return;
+  if(b.id==='cv'){tapPhoto(e);return}
+  const d=b.dataset;if(d.tab){UI.tab=d.tab;render();scrollTo({top:0});return}
+  if(!d.act&&b.tagName==='BUTTON'&&b.closest('summary'))return;
+  const a=d.act;if(!a)return;const D=dayRec(UI.day);
+  if(a==='mode'){UI.countMode=d.m;PH.img=null;render();return}
+  if(a==='step'){if(D.closed)return;const it=item(d.id),cur=D.counts[it.id]?.n??prevCount(it.id,UI.day)?.n??0;D.counts[it.id]={n:Math.max(0,r1(cur+num(d.d))),t:new Date().toISOString()};render();return}
+  if(a==='addDishT'){addToTicket(d.id,1);UI.heard='';render();return}
+  if(a==='tq'){addToTicket(d.id,+d.d);render();return}
+  if(a==='clearTicket'){UI.ticket=[];UI.heard='';render();return}
+  if(a==='typedGo'){const v=$('typed').value;if(!v.trim())return;const r=parseOrder(v);r.got.forEach(g=>addToTicket(g.id,g.q));UI.heard=v;UI.miss=r.miss;render();return}
+  if(a==='voice'){startVoice();return}
+  if(a==='sendOrder'){if(!UI.ticket.length)return;if(D.closed)return toast('This day is closed. Reopen it first.');const dish=id=>S.menu.find(m=>m.id===id);const no=(D.orders.length?Math.max(...D.orders.map(o=>o.no)):0)+1;const lines=UI.ticket.map(l=>({id:l.id,name:dish(l.id)?.name||'',q:l.q,priceC:num(dish(l.id)?.priceC)}));const sub=lines.reduce((x,l)=>x+l.priceC*l.q,0);
+    D.orders.push({no,kind:'register',lines,totalC:sub+Math.round(sub*num(S.tax)/100),t:new Date().toISOString(),status:'New',who:(UI.who||'').trim()});log(`Order #${no}: ${lines.map(l=>l.q+' '+l.name).join(', ')}`);UI.ticket=[];UI.heard='';UI.who='';render();toast(`Order #${no} sent to the kitchen`);return}
+  if(a==='bump'){const o=(D.orders||[]).find(x=>x.no===+d.no);if(o&&o.status!=='Done'&&o.status!=='Cancelled'){o.status={New:'Preparing',Preparing:'Ready',Ready:'Done'}[o.status]||'Done';if(o.status==='Done'){o.doneAt=new Date().toISOString();log(`Order #${o.no} picked up, counted as a sale`)}render()}return}
+  if(a==='cancelOrder'){const o=D.orders.find(x=>x.no===+d.no);if(o&&await ask(`Cancel order #${o.no}?`,'It leaves the kitchen screen and does not count as a sale.')){o.status='Cancelled';log(`Cancelled order #${o.no}`);render()}return}
+  if(a==='refund'){const o=D.orders.find(x=>x.no===+d.no);if(o&&o.status==='Done'&&!o.refunded&&await ask(`Refund order #${o.no}?`,`${moneyC(o.totalC)} comes out of sales. Give the money back on your card reader. The food still counts as used.`)){o.refunded=true;o.refundedAt=new Date().toISOString();log(`Refunded order #${o.no}`);render()}return}
+  if(a==='hideNote'){UI.note='';showBanner();return}
+  if(a==='signup'){doSignup();return}
+  if(a==='gotoPaste'){UI.tab='data';render();$('paste')?.scrollIntoView();return}
+  if(a==='poRead'){UI.lastSrc=($('poSrc')?.value||'').trim();readPasted();return}
+  if(a==='poKitchen'||a==='poSale'){const v=$('poId2')?.value?.trim();if(v)UI.po.externalId=v;commitPasted(a==='poSale'?'sale':'kitchen');return}
+  if(a==='poCancel'){UI.po=null;render();return}
+  if(a==='srGo'){commitSales();return}
+  if(a==='srCancel'){UI.sr=null;render();return}
+  if(a==='rmImport'){if(await ask('Remove this imported sales report?','Its sales come off that day. You can import it again later.')){removeImport(d.d,+d.i);render()}return}
+  if(a==='invRead'){readInvoiceText($('invText')?.value||'');return}
+  if(a==='invFile'){$('fileInv').click();return}
+  if(a==='invPhoto'){$('filePhotoInv').click();return}
+  if(a==='invGo'){commitInvoice();return}
+  if(a==='regCat'){UI.regCat=d.c||'';render();return}
+  if(a==='miPhoto'){$('fileMenuPhoto').click();return}
+  if(a==='miFile'){$('fileMenu').click();return}
+  if(a==='miRead'){readMenuText($('miText')?.value||'');return}
+  if(a==='miGo'){commitMenu();return}
+  if(a==='miCancel'){UI.mi=null;render();return}
+  if(a==='invCancel'){UI.inv=null;render();return}
+  if(a.startsWith('prep')){unlockSound();const it=S.prep.items.find(x=>x.id===d.id),now=Date.now();
+    if(a==='prepAdd'){const n=addPrep($('prepIn').value);if(!n)return toast('Type what to prep, like "2 gal chicken stock 4h"');}
+    else if(a==='prepLib'){const l=S.prep.lib[+d.i];if(l)addPrep(`${l.qty} ${l.name} ${l.minutes}m ${l.station}`)}
+    else if(a==='prepExample'){addPrep('Example: 2 gal chicken stock 4h\nExample: 10 lb caramelized onions 45m\nExample: dice onion 12m cold\nExample: 1 batch pancake batter 15m')}
+    else if(a==='prepAsap'){S.prep.readyAt=null}
+    else if(a==='prepVoice'){startDictation(t=>{addPrep(t);render()});return}
+    else if(a==='prepClear'){S.prep.items=S.prep.items.filter(x=>x.status!=='done')}
+    else if(it){if(a==='prepStart'){it.status='cooking';it.startedAt=now;it.doneCalled=false}else if(a==='prepDone'){it.status='done';it.doneAt=now}else if(a==='prepHold'){it.status='held'}else if(a==='prepResume'){it.status=it.startedAt?'cooking':'queued';it.called=false}else if(a==='prepRm'){S.prep.items=S.prep.items.filter(x=>x!==it)}else if(a==='prepNudge'){it.sec=Math.max(60,it.sec+num(d.d)*60);it.guessed=false;it.called=false}else if(a==='prepStation'){it.station=STATIONS[(STATIONS.indexOf(it.station)+1)%STATIONS.length]}}
+    render();return}
+
+
+  if(a==='import')$('fileData').click();
+  else if(a==='sample'){loadSample();save();UI.tab='home';render()}
+  else if(a==='sel'){UI.cur=d.id;PH.img=null;render()}
+  else if(a==='camera'){PH.item=UI.cur;openCamera()}
+  else if(a==='upload'){PH.item=UI.cur;$('filePhoto').click()}
+  else if(a==='recount'){autoCount()}
+  else if(a==='flip'){PH.dark=!PH.dark;autoCount();render()}
+  else if(a==='clearmarks'){PH.marks=[];drawPhoto();updateCountUI()}
+  else if(a==='pick')setCount(num(d.v));
+  else if(a==='pickcases'){const cs=$('cases').value,lo=$('loose').value;if(cs===''&&lo==='')return toast('Type cases, loose units or both');setCount(r1(num(cs)*(num(item(UI.cur).caseSize)||1)+num(lo)))}
+  else if(a==='unsure')setCount(PH.img?PH.marks.length:(lineFor(item(UI.cur),UI.day).prev?.n??0),{unsure:true});
+  else if(a==='addRecv'||a==='addWaste'){const p=a==='addRecv'?'r':'w',q=num($(p+'Q').value);if(!(q>0))return toast('Type an amount');const rec={item:$(p+'I').value,qty:q,t:new Date().toISOString()};if(p==='w')rec.why=$('wW').value;(p==='r'?D.received:D.waste).push(rec);log(`${p==='r'?'Received':'Waste'}: ${fmt(q)} ${item(rec.item).name}${rec.why?' ('+rec.why+')':''}`);render()}
+  else if(a==='rm-received'||a==='rm-waste'){const arr=a==='rm-received'?D.received:D.waste;const x=arr.splice(+d.i,1)[0];if(x)log(`Removed ${a==='rm-received'?'delivery':'waste'} entry for ${item(x.item)?.name||'item'}`);render()}
+  else if(a==='close'){const left=S.items.filter(i=>!D.counts[i.id]).length,un=S.items.filter(i=>D.counts[i.id]?.unsure).length;if(await ask('Close '+UI.day+'?',`${left?left+' items are not counted. ':''}${un?un+' are marked for recount. ':''}Closing locks this day's counts.`)){D.closed=true;log('Closed '+UI.day);render()}}
+  else if(a==='reopen'){if(await ask('Reopen '+UI.day+'?','Counts can be changed again, and the reopening is logged.')){D.closed=false;log('Reopened '+UI.day);render()}}
+  else if(a==='addItem'){const name=$('nName').value.trim();if(!name)return toast('Type an item name');if(S.items.some(i=>i.name.toLowerCase()===name.toLowerCase()))return toast('That item already exists');S.items.push({id:uid(name,S.items),name,unit:$('nUnit').value.trim()||'each',caseSize:num($('nCase').value)||1,cost:num($('nCost').value),par:num($('nPar').value),reorder:Math.round(num($('nPar').value)/2),area:$('nArea').value.trim()});log('Added item '+name);render()}
+  else if(a==='delItem'){const it=item(d.id);if(await ask(`Delete ${it.name}?`,'Its counts stay in past days but it leaves the item list and recipes.')){S.items=S.items.filter(i=>i.id!==d.id);S.menu.forEach(m=>m.recipe=m.recipe.filter(r=>r.item!==d.id));log('Deleted item '+it.name);render()}}
+  else if(a==='addDish'){const name=$('dName').value.trim();if(!name)return toast('Type a dish name');S.menu.push({id:uid(name,S.menu),name,priceC:cents($('dPrice').value),recipe:[]});log('Added dish '+name);render()}
+  else if(a==='delDish'){const m=S.menu.find(x=>x.id===d.id);if(await ask(`Delete ${m.name}?`,'Its recipe and sales stop counting toward expected usage.')){S.menu=S.menu.filter(x=>x.id!==d.id);log('Deleted dish '+m.name);render()}}
+  else if(a==='addRec'){const m=S.menu.find(x=>x.id===d.id);m.recipe.push({item:S.items[0].id,qty:1});render()}
+  else if(a==='rmRec'){const m=S.menu.find(x=>x.id===d.id);m.recipe.splice(+d.i,1);render()}
+  else if(a==='doImport')applyImport();
+  else if(a==='cancelImport'){UI.imp=null;render()}
+  else if(a==='tpl'){const rows=TPL[d.k];saveFile(`fare-${d.k}-template.xlsx`,writeXlsx([{name:d.k,rows}]),csvOut(rows))}
+  else if(a==='exCountXlsx'){const rows=countRows();saveFile(`count-${stamp()}.xlsx`,writeXlsx([{name:'Count',rows}]),csvOut(rows))}
+  else if(a==='exCountCsv'){const t=csvOut(countRows());saveFile(`count-${stamp()}.csv`,new Blob([t],{type:'text/csv'}),t)}
+  else if(a==='exR365'){const C=S.days[UI.day]?.counts||{};const t=csvOut(S.items.filter(i=>C[i.id]).map(i=>[i.id.toUpperCase(),i.name,C[i.id].n]));saveFile(`r365-count-${stamp()}.csv`,new Blob([t],{type:'text/csv'}),t)}
+  else if(a==='exOrder'){const t=csvOut(orderRows());saveFile(`order-${stamp()}.csv`,new Blob([t],{type:'text/csv'}),t)}
+  else if(a==='exReport'){const sh=[{name:'Count',rows:countRows()},{name:'Usage',rows:usageRows()},{name:'Order',rows:orderRows()}];saveFile(`report-${stamp()}.xlsx`,writeXlsx(sh),csvOut(usageRows()))}
+  else if(a==='backup'){const t=JSON.stringify(S);saveFile(`fare-backup-${today()}.json`,new Blob([t],{type:'application/json'}),t)}
+  else if(a==='restore'){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=async()=>{let s;try{s=migrate(JSON.parse(await inp.files[0].text()))}catch(_){return toast('That file is not a Fare & Square backup')}if(!await ask('Replace everything with this backup?','All items, menu, days and logs in this browser are replaced by the backup. Save a backup of the current data first if you may need it.'))return;S=s;SAVE_LOCK=false;UI.saveErr='';log('Restored a backup');render();toast('Backup restored')};inp.click()}
+  else if(a==='wipe'){if(await ask('Erase all data?','This removes every item, dish, count and log entry from this browser. Save a backup first if you may need it.')){S=blank();UI.imp=null;render()}}
+  else if(a==='copy'){navigator.clipboard?.writeText(UI.copy.text).then(()=>toast('Copied')).catch(()=>{$('copyT').select();toast('Select the text and copy it')})}
+  else if(a==='closeCopy'){UI.copy=null;render()}
+});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k={typed:'typedGo',prepIn:'prepAdd'}[e.target.id];if(k){e.preventDefault();document.querySelector(`[data-act=${k}]`)?.click()}});
+document.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset;
+  if(t.id==='day'){if(t.value){UI.day=t.value;PH.img=null;render()}return}
+  if(t.id==='area'){UI.area=t.value;render();return}
+  if(t.id==='taxIn'){S.tax=num(t.value);render();return}
+  if(d.cs){const D=dayRec(UI.day);if(D.closed)return;if(t.value==='')delete D.counts[d.cs];else D.counts[d.cs]={n:num(t.value),t:new Date().toISOString()};const nid=t.closest('tr')?.nextElementSibling?.querySelector('input[data-cs]')?.id;render();if(nid)$(nid)?.focus();return}
+  if(t.id==='storeIn'){S.store=t.value.trim();render();return}
+  if(t.id==='kind'){UI.imp.kind=t.value;UI.imp.map=mapCols(t.value,UI.imp.h);render();return}
+  if(d.map){UI.imp.map[d.map]=t.value===''?undefined:+t.value;return}
+  if(t.id==='fileData'){const f=t.files[0];t.value='';if(f)loadFile(f);return}
+  if(t.id==='filePhoto'){const f=t.files[0];t.value='';if(f){PH.item=UI.cur;loadPhoto(f);setTimeout(render,0)}return}
+  if(t.id==='minp'){PH.minPct=+t.value;autoCount();render();return}
+  if(d.it){const it=item(d.it);if(!it)return;it[d.f]=['caseSize','cost','par','reorder'].includes(d.f)?num(t.value):t.value.trim();save();return}
+  if(d.dish){const m=S.menu.find(x=>x.id===d.dish);if(d.f==='price')m.priceC=cents(t.value);else m[d.f]=t.value.trim();save();if(d.f==='price')render();return}
+  if(d.por!=null){const r=UI.po.rows[+d.por];if(d.f==='qty')r.qty=Math.round(num(t.value));else{r.pick=t.value;r.how=t.value?'saved':'none'}render();return}
+  if(d.sr!=null){const r=UI.sr.rows[+d.sr];r.pick=t.value;r.how=t.value?'saved':'none';render();return}
+  if(d.inv!=null){const r=UI.inv.rows[+d.inv];if(d.f==='units')r.units=num(t.value);else{r.pick=t.value;r.how=t.value?'saved':'none';const it=item(t.value);if(it)r.units=invUnits(r,it)}render();return}
+  if(d.mi!=null){const r=UI.mi.rows[+d.mi];if(d.f==='use')r.use=t.checked;else if(d.f==='price')r.priceC=cents(t.value);else{r[d.f]=t.value.trim();if(d.f==='name'){const ex=S.menu.find(m=>normName(m.name)===normName(r.name));r.exists=ex?ex.id:null}}render();return}
+  if(t.id==='fileMenu'||t.id==='fileMenuPhoto'){const f=t.files[0];t.value='';if(f)readMenuFile(f);return}
+  if(t.id==='poKeep'){UI.po.keep=t.checked;return}
+  if(t.id==='srKeep'){UI.sr.keep=t.checked;return}if(t.id==='srReplace'){UI.sr.replace=t.checked;return}if(t.id==='srBoth'){UI.sr.both=t.checked;return}
+  if(t.id==='invKeep'){UI.inv.keep=t.checked;return}
+  if(t.id==='impRef'){UI.imp.ref=t.value;return}
+  if(t.id==='who'){UI.who=t.value;return}
+  if(t.id==='coverIn'){S.cover=Math.max(0,num(t.value));render();return}
+  if(t.id==='prepBy'){if(!t.value)S.prep.readyAt=null;else{const[h,m]=t.value.split(':').map(Number);const w=new Date();w.setHours(h,m,0,0);if(w.getTime()<Date.now()-6e4)w.setDate(w.getDate()+1);S.prep.readyAt=w.getTime()}S.prep.items.forEach(i=>i.called=false);render();return}
+  if(t.id==='prepSound'){S.prep.sound=t.value;render();return}
+  if(t.id==='fileInv'){const f=t.files[0];t.value='';if(f)readInvoiceFile(f);return}
+  if(t.id==='filePhotoInv'){const f=t.files[0];t.value='';if(f)readInvoicePhoto(f);return}
+  if(d.rec){const m=S.menu.find(x=>x.id===d.rec);m.recipe[+d.i][d.f]=d.f==='qty'?num(t.value):t.value;render();return}
+  if(d.sold){const D=dayRec(UI.day);if(t.value==='')delete D.sales[d.sold];else D.sales[d.sold]=num(t.value);save();return}
+});
+function unlockSound(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function startDictation(onText){const C=window.SpeechRecognition||window.webkitSpeechRecognition;if(!C)return toast('Voice input is not available here. Type it instead.');try{const r=new C();r.lang='en-US';r.interimResults=false;r.onresult=ev=>{const t=ev.results[0]?.[0]?.transcript;if(t)onText(t)};r.onerror=()=>toast('Voice input stopped. Typing works too.');r.start()}catch(e){toast('Voice input could not start')}}
+sendSignup();setInterval(()=>{if(S.account&&!S.account.sent)sendSignup();const ch=prepTick();const typing=document.activeElement?.matches?.('input,textarea,select')||document.querySelector('dialog[open]');if((UI.tab==='prep'||UI.tab==='kitchen')&&!typing)render();else if(ch)save()},15000);
+render();
+}
+</script>
+</body>
+</html>
