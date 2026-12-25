@@ -166,11 +166,6 @@ export default {
       }
       return json({ error: "Not found" }, 404);
     }
-    // one home for the app: browser data lives per site, and Square sends people back to cook.finux.tech
-    const HOME = env.APP_HOST || "cook.finux.tech";
-    if (request.method === "GET" && url.hostname !== HOME && (url.hostname.endsWith(".workers.dev") || url.hostname === "cookaie.finux.tech")) {
-      return Response.redirect("https://" + HOME + url.pathname + url.search, 301);
-    }
     return env.ASSETS.fetch(request);
   },
 };
