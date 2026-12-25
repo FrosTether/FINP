@@ -430,20 +430,21 @@ function salesChecks(R){const days=Object.keys(R.byDay).sort(),dup=S.ledger[ledg
   const overlap=days.filter(d=>(S.days[d]?.imports||[]).length),other=days.filter(d=>{const D=S.days[d];return D&&(Object.keys(D.sales||{}).length||(D.orders||[]).some(o=>o.status==='Done'))});
   return{days,dup,overlap,other}}
 function commitSales(){const R=UI.sr;if(!R)return;const C=salesChecks(R);
-  if(C.dup)return toast(`This sales report was already imported on ${C.dup.day}. It was not added again.`);
+  if(C.dup&&!R.square)return toast(`This sales report was already imported on ${C.dup.day}. It was not added again.`);
   if(R.rows.some(r=>r.pick===''))return toast('Pick a dish, or Skip, for every name');
-  if(C.overlap.length&&!R.replace)return toast('Some days already have an imported sales report. Tick "Replace" to swap them, or cancel.');
+  if(C.overlap.length&&!R.replace&&!R.square)return toast('Some days already have an imported sales report. Tick "Replace" to swap them, or cancel.');
   if(C.other.length&&!R.both)return toast('Some days already have sales in Fare & Square. Tick the box to count both, or cancel.');
-  if(R.keep)remember('csv-sales',R.rows);
+  if(R.keep)remember(R.square?'square':'csv-sales',R.rows);
   const pick={};for(const r of R.rows)pick[r.name]=r.pick;const now=new Date().toISOString(),id=R.ref||'file-'+R.content;let n=0;
   for(const d of C.days){const D=dayRec(d);if(R.replace&&D.imports.length){for(const b of D.imports)if(b.key)delete S.ledger[b.key];D.imports=[]}
     const lines={};for(const[name,q]of Object.entries(R.byDay[d])){const p=pick[name];if(!p||p==='-')continue;lines[p]=(lines[p]||0)+q;n++}
-    D.imports.push({id,file:R.file,t:now,lines,key:ledgerKey('csv-sales','content-'+R.content),refKey:R.ref?ledgerKey('csv-sales',R.ref):null})}
+    D.imports.push({id,file:R.file,t:now,lines,key:ledgerKey(R.square?'square':'csv-sales','content-'+R.content),refKey:R.ref?ledgerKey('csv-sales',R.ref):null,...(R.square?{orders:R.square.ids}:{})})}
   const rec={t:now,day:C.days.length>1?C.days[0]+' to '+C.days[C.days.length-1]:C.days[0],what:'sales report '+R.file};
-  S.ledger[ledgerKey('csv-sales','content-'+R.content)]=rec;if(R.ref)S.ledger[ledgerKey('csv-sales',R.ref)]=rec;
+  if(R.square){for(const oid of R.square.ids)S.ledger[ledgerKey('square',oid)]=rec;S.sqLast=R.square.end}else{S.ledger[ledgerKey('csv-sales','content-'+R.content)]=rec;if(R.ref)S.ledger[ledgerKey('csv-sales',R.ref)]=rec}
   log(`Imported sales report ${R.file} for ${rec.day}: ${n} dish totals`);UI.sr=null;render();toast(`Imported sales for ${C.days.length} day${C.days.length>1?'s':''}. They do not go to the kitchen screen.`)}
 function removeImport(d,i){const D=S.days[d];const b=D?.imports?.[i];if(!b)return;D.imports.splice(i,1);
   const still=Object.values(S.days).some(x=>(x.imports||[]).some(y=>y.key===b.key));if(!still){delete S.ledger[b.key];if(b.refKey)delete S.ledger[b.refKey]}
+  if(b.orders)for(const oid of b.orders)delete S.ledger[ledgerKey('square',oid)];
   log(`Removed imported sales report ${b.file} from ${d}`)}
 
 /* ---------- delivery invoices: pasted text or a text PDF ---------- */
@@ -876,6 +877,35 @@ function applyAgent(){const A=UI.ag;if(!A)return;let n=0;
 function vendorOrderView(){const V=S.vendorOrder;if(!V?.lines?.length)return'';const lines=V.lines.map(l=>({...l,it:item(l.item)})).filter(l=>l.it);if(!lines.length)return'';
   return `<div class="panel soft" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Saved vendor order · ${esc(V.day)}</h3><div class="row"><button data-act="voCsv">Save order (.csv)</button><button class="del" data-act="voClear">Clear</button></div></div><ul class="small">${lines.map(l=>`<li><b>${l.cases} cs</b> ${esc(l.it.name)}${l.reason?` <span class="mute">· ${esc(l.reason)}</span>`:''}</li>`).join('')}</ul></div>`}
 
+/* ---------- Square connection (Crew and up): keep Square for the register, use CookAIe for the kitchen ---------- */
+// Read-only. Square menu goes to the menu review; completed Square sales go to the sales review and count once per order.
+const SQ={};
+const sqOn=()=>hosted()&&!!S.account?.id&&typeof fetch==='function';
+async function sqCall(path,body={}){return apiPost('/api/square/'+path,{id:S.account.id,...body})}
+async function sqRefresh(){if(!sqOn())return;try{Object.assign(SQ,await sqCall('status'),{loaded:true});render()}catch(e){SQ.loaded=true}}
+function squarePanel(){if(window.claude||!S.account)return'';
+  const head='<h2 style="margin-top:0">Square</h2>';
+  if(!planHas('register'))return `<div class="panel" style="margin-top:18px">${head}<p class="small mute">Keep Square, even Square Free, for your register, and bring its menu and sales into CookAIe. The Square connection comes with Crew and up.</p><button data-tab="data" data-act="noop">See plans below</button></div>`;
+  if(!sqOn())return `<div class="panel" style="margin-top:18px">${head}<p class="small mute">The Square connection works on the hosted app once your trial is registered. You can still import Square's item and sales reports as Excel or CSV files above.</p></div>`;
+  if(!SQ.loaded)return `<div class="panel" style="margin-top:18px">${head}<p class="small mute">Checking your Square connection…</p></div>`;
+  if(!SQ.configured)return `<div class="panel" style="margin-top:18px">${head}<p class="small mute">Bring your Square menu and sales into CookAIe. This connection is being set up and will turn on soon. Square's item and sales exports work as Excel or CSV files above in the meantime.</p></div>`;
+  if(!SQ.connected)return `<div class="panel" style="margin-top:18px">${head}<p class="small mute">Keep ringing up on Square, even Square Free. Connect it and CookAIe reads your menu and completed sales to keep stock and food cost up to date. CookAIe can only read: it can't take payments, change prices or touch your Square account.${SQ.revoked?' Your last connection ended, so connect again.':''}</p><div class="row"><button class="pri" data-act="sqConnect">Connect Square${SQ.env==='sandbox'?' (test mode)':''}</button></div></div>`;
+  const locs=SQ.locations||[];
+  return `<div class="panel" style="margin-top:18px">${head}<p><span class="pill ok">Connected</span> ${esc(SQ.merchantName||'Square account')}${SQ.env==='sandbox'?' <span class="small mute">(test mode)</span>':''}</p>
+   ${locs.length>1?`<div class="row"><label class="small mute" for="sqLoc">Location</label><select id="sqLoc"><option value="">Pick a location</option>${locs.map(l=>`<option value="${esc(l.id)}" ${l.id===SQ.locationId?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>`:''}
+   <div class="row" style="margin-top:8px"><button data-act="sqMenu" ${SQ.busy?'disabled':''}>Import Square menu</button><button class="pri" data-act="sqSales" ${SQ.busy?'disabled':''}>Import new Square sales</button><button class="del" data-act="sqDisconnect">Disconnect</button></div>
+   <p class="small mute" style="margin-top:6px">${S.sqLast?`Sales brought in up to ${esc(new Date(S.sqLast).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}. `:'The first import brings in the last 7 days. '}Each Square order counts once, and imported sales never go to the kitchen screen.</p></div>`}
+async function sqMenu(){SQ.busy=true;render();try{const j=await sqCall('menu');const rows=(j.dishes||[]).map(d=>{const ex=S.menu.find(m=>normName(m.name)===normName(d.name));return{name:String(d.name).slice(0,60),priceC:d.priceC==null?0:Math.round(d.priceC),category:String(d.category||'').slice(0,40),desc:d.priceC==null?'No price in Square':'',use:d.priceC!=null,exists:ex?ex.id:null}});
+  if(!rows.length)toast('No items found in your Square catalog.');else{UI.mi={file:'Square',rows,ocr:false};UI.tab='menu'}}catch(e){toast(e.message)}SQ.busy=false;render()}
+async function sqSales(){SQ.busy=true;render();try{const since=S.sqLast||new Date(Date.now()-7*864e5).toISOString();const j=await sqCall('sales',{since,locationId:SQ.locationId||''});
+  const fresh=(j.orders||[]).filter(o=>!S.ledger[ledgerKey('square',o.id)]);
+  if(!fresh.length){S.sqLast=j.end;save();toast('No new completed Square orders.');SQ.busy=false;render();return}
+  const byDay={},names={};for(const o of fresh)for(const l of o.lines){(byDay[o.day]=byDay[o.day]||{})[l.name]=(byDay[o.day][l.name]||0)+l.qty;names[l.name]=(names[l.name]||0)+l.qty}
+  const content=fnv(JSON.stringify(fresh.map(o=>o.id).sort()));
+  const rows=Object.entries(names).map(([name,qty])=>{const mm=matchDish(name,'square');return{name,qty,pick:mm.id,how:mm.how}});
+  UI.sr={file:`Square sales, ${fresh.length} order${fresh.length>1?'s':''}`,ref:'',content,byDay,rows,bad:0,undated:0,replace:false,both:false,keep:true,square:{ids:fresh.map(o=>o.id),end:j.end}};UI.tab='data'}catch(e){toast(e.message)}SQ.busy=false;render()}
+if(hosted()){const q=new URLSearchParams(globalThis.location?.search||'');const s=q.get('square');if(s){history.replaceState(null,'',globalThis.location.pathname);setTimeout(()=>{UI.tab='data';toast({connected:'Square is connected. Import your menu, then your sales.',cancel:'Square was not connected.',expired:'That Square sign-in timed out. Try Connect Square again.',error:'Square could not finish connecting. Try again.'}[s]||'Back from Square.');sqRefresh()},300)}else setTimeout(sqRefresh,700)}
+
 /* ---------- review screens for imports ---------- */
 const HOW={saved:'<span class="pill ok">Saved match</span>',exact:'<span class="pill ok">Exact</span>',check:'<span class="pill un">Check this</span>',none:'<span class="pill bad">Not found</span>'};
 const dishOpts=sel=>`<option value="" ${sel===''?'selected':''}>Pick a dish</option><option value="-" ${sel==='-'?'selected':''}>Skip this line</option>`+S.menu.map(m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.name)}</option>`).join('');
@@ -1108,6 +1138,7 @@ function data(){
      <p class="small mute" style="margin-top:8px">Restaurant365's count import takes item ID, item name and quantity with no header row. A PAR Data Central template needs a sample export from your store.</p>
      <h3 style="margin-top:18px">Backup</h3><div class="row"><button data-act="backup">Save backup (.json)</button><button data-act="restore">Restore backup</button><button class="del" data-act="wipe">Erase all data</button></div></div></div>
    ${hosted()&&!standalone()?`<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">Get the app</h2><p class="small mute">Install CookAIe on this tablet or phone so it opens like an app and works offline, or download the app file to keep a copy.</p><div class="row">${installBits()}</div></div>`:''}
+   ${squarePanel()}
    ${planPanel()}
    ${aiSettingsPanel()}
    <p class="small mute" style="margin-top:18px">Photo reading uses Tesseract.js, open source under the Apache License 2.0. Its license is in vendor/tesseract/LICENSE.txt.</p>`;
@@ -1155,6 +1186,10 @@ document.addEventListener('click',async e=>{
   if(a==='refund'){const o=D.orders.find(x=>x.no===+d.no);if(o&&o.status==='Done'&&!o.refunded&&await ask(`Refund order #${o.no}?`,`${moneyC(o.totalC)} comes out of sales. Give the money back on your card reader. The food still counts as used.`)){o.refunded=true;o.refundedAt=new Date().toISOString();log(`Refunded order #${o.no}`);render()}return}
   if(a==='hideNote'){UI.note='';showBanner();return}
   if(a==='signup'){doSignup();return}
+  if(a==='sqConnect'){apiPost('/api/square/connect',{id:S.account.id}).then(j=>{if(j.url&&/^https:\/\/connect\.squareup(sandbox)?\.com\/oauth2\/authorize\?/.test(j.url))location.href=j.url;else toast('Square did not send a sign-in page.')}).catch(e=>toast(e.message));return}
+  if(a==='sqMenu'){if(!SQ.busy)sqMenu();return}
+  if(a==='sqSales'){if(!SQ.busy)sqSales();return}
+  if(a==='sqDisconnect'){if(await ask('Disconnect Square?','CookAIe stops reading your Square menu and sales. What you already imported stays.')){try{Object.assign(SQ,await sqCall('disconnect'));toast('Square is disconnected.')}catch(e){toast(e.message)}render()}return}
   if(a==='aiExplain'){if(!UI.aiBusy)aiExplain(d.kind);return}
   if(a==='aiRecipes'){if(UI.aiBusy)return;UI.aiBusy='recipes';render();suggestRecipes(S.menu.filter(m=>!m.recipe.length)).then(r=>{UI.rs=r;if(!r.length)toast('Cookie could not match those dishes to your items.')}).catch(e=>toast(e.message)).finally(()=>{UI.aiBusy=false;render()});return}
   if(a==='rsSave'){let n=0;for(const r of UI.rs||[]){if(!r.use)continue;const m=S.menu.find(x=>x.id===r.dish);if(m){m.recipe=r.lines.map(l=>({item:l.item,qty:l.qty}));n++}}if(n)log(`Saved ${n} recipe${n>1?'s':''} from Cookie`);UI.rs=null;render();toast(n?`Saved ${n} recipe${n>1?'s':''}.`:'Nothing was saved.');return}
@@ -1240,6 +1275,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k={typed
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(t.id==='day'){if(t.value){UI.day=t.value;PH.img=null;render()}return}
+  if(t.id==='sqLoc'){if(t.value)sqCall('location',{locationId:t.value}).then(j=>{Object.assign(SQ,j);render()}).catch(e=>toast(e.message));return}
   if(d.rs!=null&&UI.rs?.[+d.rs]){UI.rs[+d.rs].use=t.checked;return}
   if(d.ag!=null&&UI.ag?.steps?.[+d.ag]){UI.ag.steps[+d.ag].use=t.checked;return}
   if(t.id==='area'){UI.area=t.value;render();return}

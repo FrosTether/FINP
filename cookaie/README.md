@@ -32,3 +32,12 @@ Add the two keys as **Secrets** (Cloudflare dashboard > Workers & Pages > cookai
 Stripe webhook endpoint: `https://<your-domain>/api/stripe-webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Turn on the Customer Portal in Stripe (Settings > Billing > Customer portal).
 
 Until `STRIPE_SECRET_KEY` is set, the app works as before and nothing locks. Once it is set, a store whose trial has ended with no paid plan drops to the Free plan.
+
+## Square connection (Crew and up)
+Stores keep Square (even Square Free) for the register; CookAIe reads their menu and completed sales. Read-only scopes: MERCHANT_PROFILE_READ, ITEMS_READ, ORDERS_READ. Tokens are stored encrypted in D1 and refreshed before they expire.
+
+Setup (Square Developer Dashboard, Sandbox first):
+1. Create an application. On its OAuth page, set the Sandbox Redirect URL to `https://cook.finux.tech/api/square/callback`.
+2. Add Secrets in Cloudflare: `SQUARE_APP_ID` (Sandbox Application ID) and `SQUARE_APP_SECRET` (Sandbox Application secret).
+3. Optional: a webhook subscription for `oauth.authorization.revoked` to `https://cook.finux.tech/api/square-webhook`, with its signature key as the Secret `SQUARE_WEBHOOK_KEY`.
+4. For real stores, switch `SQUARE_ENV` to "production" in wrangler.toml and use the Production ID, secret and redirect URL.

@@ -4,6 +4,7 @@
 //   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_CREW, STRIPE_PRICE_KITCHEN, STRIPE_PRICE_GROUP
 // Read sign-ups with:
 //   npx wrangler d1 execute cookaie-db --remote --command "select * from signups order by created desc"
+import { SQUARE_SCHEMA, squareApi, squareCallback, squareWebhook } from "./square.js";
 const TRIAL_DAYS = 7;
 const SCHEMA = `CREATE TABLE IF NOT EXISTS signups (
   id TEXT PRIMARY KEY, store TEXT NOT NULL, owner TEXT NOT NULL, email TEXT NOT NULL,
@@ -20,6 +21,7 @@ async function ensureSchema(db) {
   await db.exec(SCHEMA.replace(/\n/g, " "));
   const cols = (await db.prepare("PRAGMA table_info(signups)").all()).results.map(r => r.name);
   for (const c of EXTRA) if (!cols.includes(c.split(" ")[0])) await db.exec(`ALTER TABLE signups ADD COLUMN ${c}`);
+  for (const q of SQUARE_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   schemaReady = true;
 }
 const priceFor = (env, plan) => ({ crew: env.STRIPE_PRICE_CREW, kitchen: env.STRIPE_PRICE_KITCHEN, group: env.STRIPE_PRICE_GROUP })[plan];
@@ -77,6 +79,15 @@ export default {
       }
       return json({ received: true });
     }
+    if (url.pathname === "/api/square-webhook") {
+      if (request.method !== "POST") return json({ error: "Use POST" }, 405);
+      await ensureSchema(env.DB);
+      return squareWebhook(request, env, url);
+    }
+    if (url.pathname === "/api/square/callback" && request.method === "GET") {
+      await ensureSchema(env.DB);
+      return squareCallback(env, url);
+    }
     if (url.pathname.startsWith("/api/")) {
       if (request.method !== "POST") return json({ error: "Use POST" }, 405);
       // same-site only: the app posts from its own page
@@ -110,6 +121,7 @@ export default {
       if (!row) return json({ error: "Account not found on this device" }, 404);
 
       if (url.pathname === "/api/billing") return json(await billingStatus(env, row));
+      if (url.pathname.startsWith("/api/square/")) return squareApi(env, url, url.pathname.slice(12), b, row);
 
       if (url.pathname === "/api/plan") { // switching between plans before paying, or to Free
         const plan = PLANS.includes(b.plan) ? b.plan : null;
