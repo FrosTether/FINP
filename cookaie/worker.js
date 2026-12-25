@@ -2,10 +2,12 @@
 // and runs plan billing through Stripe's own hosted pages. Card details never reach this code.
 // Settings (all added as Secrets in the Cloudflare dashboard, never in this repo):
 //   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_CREW, STRIPE_PRICE_KITCHEN, STRIPE_PRICE_GROUP
+//   ANTHROPIC_API_KEY (Cookie AI for stores without their own key); optional AI_STORE_CAP_USD, AI_MONTH_CAP_USD
 // Read sign-ups with:
 //   npx wrangler d1 execute cookaie-db --remote --command "select * from signups order by created desc"
 import { SQUARE_SCHEMA, squareApi, squareCallback, squareWebhook } from "./square.js";
 import { SYNC_SCHEMA, syncApi } from "./sync.js";
+import { AI_SCHEMA, aiApi } from "./aiproxy.js";
 const TRIAL_DAYS = 7;
 const SCHEMA = `CREATE TABLE IF NOT EXISTS signups (
   id TEXT PRIMARY KEY, store TEXT NOT NULL, owner TEXT NOT NULL, email TEXT NOT NULL,
@@ -24,6 +26,7 @@ async function ensureSchema(db) {
   for (const c of EXTRA) if (!cols.includes(c.split(" ")[0])) await db.exec(`ALTER TABLE signups ADD COLUMN ${c}`);
   for (const q of SQUARE_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   for (const q of SYNC_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
+  for (const q of AI_SCHEMA) await db.exec(q);
   await db.exec("CREATE TABLE IF NOT EXISTS owner_alerts (at TEXT NOT NULL, subject TEXT, error TEXT)");
   await db.exec("CREATE TABLE IF NOT EXISTS news (email TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created TEXT NOT NULL, ip_hash TEXT, source TEXT, unsubscribed TEXT)");
   schemaReady = true;
@@ -134,6 +137,7 @@ export default {
       await ensureSchema(env.DB);
 
       if (url.pathname.startsWith("/api/sync/")) return syncApi(env, request, url.pathname.slice(10), b);
+      if (url.pathname.startsWith("/api/ai/")) return aiApi(env, url.pathname.slice(8), b);
       if (url.pathname === "/api/news") {
         const email = clean(b.email, 120).toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Type a full email address." }, 400);

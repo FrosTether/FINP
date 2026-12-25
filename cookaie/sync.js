@@ -27,7 +27,7 @@ const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map(x => CODE_ABC[x % CODE_ABC.length]).join("");
 const docKey = (sid, slot) => `${sid}:${slot}`;
 
-function planInfo(row) {
+export function planInfo(row) {
   const live = ["active", "trialing", "past_due"].includes(row.sub_status);
   const trialOn = row.trial_end && new Date(row.trial_end) > new Date();
   const plan = row.plan || "crew";
@@ -37,7 +37,7 @@ function planInfo(row) {
 }
 const notPaid = () => json({ error: "Sharing between phones is on the Crew, Kitchen and Group plans. Your plan or trial has ended." }, 402);
 
-async function deviceFor(env, token) {
+export async function deviceFor(env, token) {
   if (!token || typeof token !== "string" || token.length < 40) return null;
   const d = await env.DB.prepare("SELECT * FROM sync_devices WHERE token_hash = ?").bind(await sha(token)).first();
   if (!d) return null;
