@@ -4,6 +4,8 @@
 export const SYNC_SKIP = ["account", "print"];
 const KEYS = ["id", "no", "t"];
 const isObj = v => v && typeof v === "object" && !Array.isArray(v);
+// a small timestamped record (a count, a waste line) changes as one value, so a clash shows once
+const atomic = v => isObj(v) && "t" in v && Object.values(v).every(x => x === null || typeof x !== "object");
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function keyOf(arr) {
   if (!Array.isArray(arr)) return null;
@@ -25,7 +27,7 @@ function listKey(a, b) {
 }
 export function diffData(base, cur, path = [], out = []) {
   if (same(base, cur)) return out;
-  if (isObj(base) && isObj(cur)) {
+  if (isObj(base) && isObj(cur) && !(atomic(base) && atomic(cur))) {
     for (const k of new Set([...Object.keys(base), ...Object.keys(cur)])) {
       if (!path.length && SYNC_SKIP.includes(k)) continue;
       if (!(k in cur)) out.push({ p: [...path, k], d: 1, o: base[k] });

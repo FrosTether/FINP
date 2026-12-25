@@ -25,6 +25,7 @@ async function ensureSchema(db) {
   for (const q of SQUARE_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   for (const q of SYNC_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   await db.exec("CREATE TABLE IF NOT EXISTS owner_alerts (at TEXT NOT NULL, subject TEXT, error TEXT)");
+  await db.exec("CREATE TABLE IF NOT EXISTS news (email TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created TEXT NOT NULL, ip_hash TEXT, source TEXT, unsubscribed TEXT)");
   schemaReady = true;
 }
 const priceFor = (env, plan, interval = "month") => (interval === "year"
@@ -116,6 +117,14 @@ export default {
       await ensureSchema(env.DB);
       return squareCallback(env, url);
     }
+    // news and deals: one-tap unsubscribe from the link in every email
+    if (url.pathname === "/api/news/unsubscribe" && request.method === "GET") {
+      await ensureSchema(env.DB);
+      const t = clean(url.searchParams.get("t"), 64);
+      const r = t ? await env.DB.prepare("UPDATE news SET unsubscribed = ? WHERE token = ? AND unsubscribed IS NULL").bind(new Date().toISOString(), t).run() : null;
+      const msg = t ? "You're unsubscribed from CookAIe news and deals. You won't get more of these emails." : "That unsubscribe link is missing its code.";
+      return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unsubscribed · CookAIe</title><body style="font-family:system-ui,sans-serif;max-width:520px;margin:60px auto;padding:0 20px;line-height:1.5"><h1 style="font-size:24px">CookAIe</h1><p>${msg}</p><p><a href="/">Back to CookAIe</a></p></body>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
     if (url.pathname.startsWith("/api/")) {
       if (request.method !== "POST") return json({ error: "Use POST" }, 405);
       // same-site only: the app posts from its own page
@@ -125,6 +134,16 @@ export default {
       await ensureSchema(env.DB);
 
       if (url.pathname.startsWith("/api/sync/")) return syncApi(env, request, url.pathname.slice(10), b);
+      if (url.pathname === "/api/news") {
+        const email = clean(b.email, 120).toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Type a full email address." }, 400);
+        const ipH = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode((request.headers.get("cf-connecting-ip") || "") + "|news")))].slice(0, 8).map(x => x.toString(16).padStart(2, "0")).join("");
+        const recent = await env.DB.prepare("SELECT COUNT(*) n FROM news WHERE ip_hash = ? AND created > ?").bind(ipH, new Date(Date.now() - 3600e3).toISOString()).first();
+        if ((recent?.n || 0) >= 5) return json({ error: "Too many sign-ups from here. Try again later." }, 429);
+        const token = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join("");
+        await env.DB.prepare("INSERT INTO news (email, token, created, ip_hash, source) VALUES (?, ?, ?, ?, 'sales page') ON CONFLICT(email) DO UPDATE SET unsubscribed = NULL").bind(email, token, new Date().toISOString(), ipH).run();
+        return json({ ok: true });
+      }
 
       if (url.pathname === "/api/signup") {
         const store = clean(b.store, 80), owner = clean(b.owner, 80), email = clean(b.email, 120).toLowerCase(), device = clean(b.device, 40);
