@@ -16,3 +16,9 @@ database_name = "cookaie-db"
 # [[routes]]
 # pattern = "cook.finux.tech"
 # custom_domain = true
+
+# Stripe price IDs (test mode, account "Finux"). Not secret. The two Stripe keys are Secrets added in the Cloudflare dashboard.
+[vars]
+STRIPE_PRICE_CREW = "price_1UqMT72Xqy66cyXPmIHqszEj"
+STRIPE_PRICE_KITCHEN = "price_1UqMTD2Xqy66cyXPwf3LOSvz"
+STRIPE_PRICE_GROUP = "price_1UqMTD2Xqy66cyXP2ltOQpdb"

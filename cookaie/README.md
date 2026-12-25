@@ -24,10 +24,10 @@ Plans: Free; Crew $29/mo per location (up to 5 users); Kitchen $59/mo per locati
 
 Card details are entered only on Stripe's hosted Checkout and Billing Portal pages. The Worker talks to Stripe with its secret key and keeps each store's plan in D1 from signed webhooks.
 
-Add these as **Secrets** (Cloudflare dashboard > Workers & Pages > cookaie > Settings > Variables and Secrets). Never commit them:
+Add the two keys as **Secrets** (Cloudflare dashboard > Workers & Pages > cookaie > Settings > Variables and Secrets). Never commit them:
 - `STRIPE_SECRET_KEY` (start with the test key, `sk_test_...`)
 - `STRIPE_WEBHOOK_SECRET` (`whsec_...` from the webhook endpoint)
-- `STRIPE_PRICE_CREW`, `STRIPE_PRICE_KITCHEN`, `STRIPE_PRICE_GROUP` (`price_...` IDs of monthly recurring prices)
+- The three price IDs are in wrangler.toml under [vars] (not secret). Do not also add them as Secrets.
 
 Stripe webhook endpoint: `https://<your-domain>/api/stripe-webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Turn on the Customer Portal in Stripe (Settings > Billing > Customer portal).
 
