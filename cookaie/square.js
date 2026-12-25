@@ -14,6 +14,7 @@ export const SQUARE_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS square_links (account_id TEXT PRIMARY KEY, merchant_id TEXT, merchant_name TEXT, locations TEXT, location_id TEXT,
     access_enc TEXT, refresh_enc TEXT, expires_at TEXT, env TEXT, status TEXT, connected_at TEXT, last_sync TEXT)`,
   `CREATE TABLE IF NOT EXISTS square_states (state TEXT PRIMARY KEY, account_id TEXT NOT NULL, created TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS square_log (at TEXT NOT NULL, account_id TEXT, step TEXT, message TEXT)`,
 ];
 
 // tokens are stored encrypted with a key derived from the app secret
@@ -95,8 +96,10 @@ export async function squareCallback(env, url) {
   const st = state && await env.DB.prepare("SELECT * FROM square_states WHERE state = ?").bind(state).first();
   if (!st || Date.now() - Date.parse(st.created) > 15 * 60e3 || !code) return back("expired");
   await env.DB.prepare("DELETE FROM square_states WHERE state = ?").bind(state).run();
+  let step = "token";
   try {
     const t = await oauth(env, "/oauth2/token", { client_id: env.SQUARE_APP_ID, client_secret: env.SQUARE_APP_SECRET, code, grant_type: "authorization_code" });
+    step = "save";
     const m = await sq(env, t.access_token, "GET", "/v2/merchants/me").catch(() => ({}));
     const L = await sq(env, t.access_token, "GET", "/v2/locations").catch(() => ({ locations: [] }));
     const locs = (L.locations || []).filter(l => l.status !== "INACTIVE").map(l => ({ id: l.id, name: l.name || l.id, tz: l.timezone || "UTC" }));
@@ -106,7 +109,12 @@ export async function squareCallback(env, url) {
       .bind(st.account_id, t.merchant_id || m.merchant?.id || null, m.merchant?.business_name || null, JSON.stringify(locs), locs.length === 1 ? locs[0].id : null, env.SQUARE_ENV || "sandbox", new Date().toISOString()).run();
     await saveTokens(env, st.account_id, t);
     return back("connected");
-  } catch (e) { return back("error"); }
+  } catch (e) {
+    // keep the reason (never tokens) so a failed connection can be diagnosed
+    console.error("square callback failed", step, e && e.message);
+    await env.DB.prepare("INSERT INTO square_log (at, account_id, step, message) VALUES (?, ?, ?, ?)").bind(new Date().toISOString(), st.account_id, step, String(e && e.message || e).slice(0, 300)).run().catch(() => {});
+    return back("error");
+  }
 }
 
 // POST /api/square/* with the store's account row already looked up

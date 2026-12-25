@@ -4,6 +4,9 @@ compatibility_date = "2026-12-17"
 # Keep values set in the Cloudflare dashboard when Git builds deploy (secrets always stay).
 keep_vars = true
 
+[observability]
+enabled = true
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
