@@ -36,3 +36,7 @@ STRIPE_PRICES_LEGACY = "price_1UqMT72Xqy66cyXPmIHqszEj:crew:month,price_1UqMTD2X
 
 # Square: "production" for real stores ("sandbox" only for testing). SQUARE_APP_ID and SQUARE_APP_SECRET are Secrets.
 SQUARE_ENV = "production"
+
+# owner alerts (new sign-ups, plan changes). The address is the secret OWNER_EMAIL, a verified Email Routing destination.
+[[send_email]]
+name = "ALERT"

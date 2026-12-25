@@ -17,7 +17,7 @@ export const SYNC_SCHEMA = [
 ];
 
 const MAX_DOC = 1_900_000, MAX_BATCH = 400, PAID = ["crew", "kitchen", "group"];
-const DEVICE_LIMIT = { crew: 5, kitchen: 50, group: 50 };
+const DEVICE_LIMIT = { crew: 5, kitchen: 50, group: 50, trial: 50 };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -31,7 +31,9 @@ function planInfo(row) {
   const live = ["active", "trialing", "past_due"].includes(row.sub_status);
   const trialOn = row.trial_end && new Date(row.trial_end) > new Date();
   const plan = row.plan || "crew";
-  return { plan, ok: PAID.includes(plan) && (live || trialOn), subStatus: row.sub_status || null, trialStart: row.trial_start, trialEnd: row.trial_end, store: row.store, quantity: row.quantity || (plan === "group" ? 3 : 1) };
+  // the 7-day trial has every feature on, whatever plan was picked
+  const trial = !live && !!trialOn;
+  return { plan: trial ? "trial" : plan, picked: plan, trial, ok: trial || (PAID.includes(plan) && live), subStatus: row.sub_status || null, trialStart: row.trial_start, trialEnd: row.trial_end, store: row.store, quantity: trial ? 3 : (row.quantity || (plan === "group" ? 3 : 1)) };
 }
 const notPaid = () => json({ error: "Sharing between phones is on the Crew, Kitchen and Group plans. Your plan or trial has ended." }, 402);
 
@@ -61,7 +63,7 @@ async function pullBody(env, d, row, since) {
   const doc = await getDoc(env, docKey(d.signup_id, d.slot));
   if (!doc) return { error: "This store is not shared yet." };
   const info = planInfo(row);
-  const base = { seq: doc.seq, slot: d.slot, storeName: doc.name || row.store, role: d.role, account: { store: row.store, plan: info.plan, subStatus: info.subStatus, trialStart: info.trialStart, trialEnd: info.trialEnd, ok: info.ok } };
+  const base = { seq: doc.seq, slot: d.slot, storeName: doc.name || row.store, role: d.role, account: { store: row.store, plan: info.picked, subStatus: info.subStatus, trialStart: info.trialStart, trialEnd: info.trialEnd, ok: info.ok } };
   since = Number.isInteger(since) ? since : -1;
   if (since === doc.seq) return base;
   if (since >= 0 && since < doc.seq && doc.seq - since <= MAX_BATCH) {
@@ -193,7 +195,7 @@ export async function syncApi(env, request, op, b) {
   if (op === "stores") return json({ stores: await storesOf(env, d.signup_id), quantity: planInfo(row).quantity, plan: planInfo(row).plan });
   if (op === "addstore") {
     const info = planInfo(row);
-    if (info.plan !== "group" || !info.ok) return json({ error: "More than one store is on the Group plan." }, 403);
+    if (!["group", "trial"].includes(info.plan) || !info.ok) return json({ error: "More than one store is on the Group plan." }, 403);
     const stores = await storesOf(env, d.signup_id);
     if (stores.length >= info.quantity) return json({ error: `Your Group plan covers ${info.quantity} stores. Add locations under Manage billing first.` }, 403);
     const slot = "s" + (stores.length + 1) + randHex(2), name = clean(b.name, 80) || `Store ${stores.length + 1}`;

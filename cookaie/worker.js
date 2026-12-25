@@ -24,6 +24,7 @@ async function ensureSchema(db) {
   for (const c of EXTRA) if (!cols.includes(c.split(" ")[0])) await db.exec(`ALTER TABLE signups ADD COLUMN ${c}`);
   for (const q of SQUARE_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   for (const q of SYNC_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
+  await db.exec("CREATE TABLE IF NOT EXISTS owner_alerts (at TEXT NOT NULL, subject TEXT, error TEXT)");
   schemaReady = true;
 }
 const priceFor = (env, plan, interval = "month") => (interval === "year"
@@ -55,14 +56,35 @@ async function verifyStripe(env, body, header) {
   return sigs.some(s => s.length === mac.length && [...s].reduce((d, c, i) => d | (c.charCodeAt(0) ^ mac.charCodeAt(i)), 0) === 0);
 }
 
-async function applySubscription(env, sub) {
+// Owner alert: one plain email to the owner's verified address (secret OWNER_EMAIL) through the send_email binding.
+// It never holds up the customer: failures are logged in D1 (owner_alerts) and nothing else happens.
+async function ownerAlert(env, subject, lines) {
+  let err = null;
+  try {
+    if (!env.ALERT || !env.OWNER_EMAIL) err = "not set up";
+    else await env.ALERT.send({ from: { email: env.ALERT_FROM || "cookaie@finux.tech", name: "CookAIe" }, to: env.OWNER_EMAIL, subject, text: lines.join("\n") + "\n\nhttps://cook.finux.tech" });
+  } catch (e) { err = String(e.code || "") + " " + String(e.message || e).slice(0, 200); }
+  try { await env.DB.prepare("INSERT INTO owner_alerts (at, subject, error) VALUES (?, ?, ?)").bind(new Date().toISOString(), subject, err).run(); } catch {}
+}
+const PLAN_NAME = p => ({ crew: "Crew", kitchen: "Kitchen", group: "Group", free: "Free" })[p] || p || "no plan";
+
+async function applySubscription(env, sub, ctx) {
   const id = sub.metadata?.signup_id;
   if (!id) return;
+  const before = await env.DB.prepare("SELECT store, owner, email, stripe_sub, sub_status FROM signups WHERE id = ?").bind(id).first();
   const item = sub.items?.data?.[0];
   const plan = planForPrice(env, item?.price?.id);
   const live = ["active", "trialing", "past_due"].includes(sub.status);
   await env.DB.prepare("UPDATE signups SET stripe_customer = ?, stripe_sub = ?, sub_status = ?, plan = COALESCE(?, plan), quantity = ?, status = ?, billing_updated = ?, bill_interval = ? WHERE id = ?")
     .bind(typeof sub.customer === "string" ? sub.customer : sub.customer?.id, sub.id, sub.status, live ? plan : "free", item?.quantity || 1, live ? "subscribed" : "ended", new Date().toISOString(), intervalForPrice(env, item?.price?.id), id).run();
+  if (before && before.sub_status !== sub.status) {
+    const what = !before.stripe_sub || before.stripe_sub !== sub.id ? "added a card for" : sub.status === "active" ? "is now paying for" : ["canceled", "unpaid", "incomplete_expired"].includes(sub.status) ? "ended" : sub.status === "past_due" ? "missed a payment on" : null;
+    if (what) {
+      const per = intervalForPrice(env, item?.price?.id) === "year" ? "yearly" : "monthly";
+      const p = ownerAlert(env, `CookAIe: ${before.store} ${what} ${PLAN_NAME(plan)} (${per})`, [`${before.store} ${what} the ${PLAN_NAME(plan)} plan, billed ${per}.`, `Owner: ${before.owner} <${before.email}>`, `Stripe status: ${sub.status}${(item?.quantity || 1) > 1 ? ", " + item.quantity + " stores" : ""}`]);
+      if (ctx) ctx.waitUntil(p); else await p;
+    }
+  }
 }
 
 async function billingStatus(env, row) {
@@ -70,7 +92,7 @@ async function billingStatus(env, row) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/stripe-webhook") {
       if (request.method !== "POST") return json({ error: "Use POST" }, 405);
@@ -79,9 +101,9 @@ export default {
       await ensureSchema(env.DB);
       const ev = JSON.parse(body), o = ev.data?.object || {};
       if (ev.type === "checkout.session.completed" && o.mode === "subscription" && o.subscription) {
-        await applySubscription(env, await stripe(env, "GET", "subscriptions/" + encodeURIComponent(o.subscription)));
+        await applySubscription(env, await stripe(env, "GET", "subscriptions/" + encodeURIComponent(o.subscription)), ctx);
       } else if (ev.type?.startsWith("customer.subscription.")) {
-        await applySubscription(env, o);
+        await applySubscription(env, o, ctx);
       }
       return json({ received: true });
     }
@@ -120,6 +142,8 @@ export default {
         const now = new Date(), id = crypto.randomUUID(), end = new Date(now.getTime() + TRIAL_DAYS * 864e5);
         await env.DB.prepare("INSERT INTO signups (id, store, owner, email, trial_start, trial_end, status, device, ip_hash, created, plan) VALUES (?, ?, ?, ?, ?, ?, 'trial', ?, ?, ?, ?)")
           .bind(id, store, owner, email, now.toISOString(), end.toISOString(), device, ipHash, now.toISOString(), plan).run();
+        const al = ownerAlert(env, `CookAIe: new sign-up, ${store}`, [`${store} started a 7-day free trial.`, `Owner: ${owner} <${email}>`, `Plan picked: ${PLAN_NAME(plan)}`, `Trial ends ${end.toISOString().slice(0, 10)}`]);
+        if (ctx) ctx.waitUntil(al); else await al;
         return json({ id, trialStart: now.toISOString(), trialEnd: end.toISOString(), status: "trial", plan });
       }
 
