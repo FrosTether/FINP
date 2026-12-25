@@ -1041,6 +1041,11 @@ function printerPanel(){if(!planHas('register'))return'';const P=prS(),conn=PR.k
    <div class="row" style="margin-top:8px"><button data-act="prTest">Print a test receipt</button></div>
    <p class="small mute" style="margin-top:6px">The print dialog works with any printer set up on this phone, tablet or computer. For tickets with no dialog, use a USB or Bluetooth ESC/POS printer in Chrome or Edge.</p></div>`}
 
+function registerPrint(){const os=(dayRec(UI.day).orders||[]).slice().reverse().slice(0,6),P=prS();
+  return `<div class="panel" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Print</h2><span class="small mute">${P.auto==='off'?'Auto-print is off':P.auto==='both'?'Prints ticket and receipt on send':'Prints the kitchen ticket on send'}</span></div>
+   ${os.length?`<div class="scroll" style="margin-top:8px"><table><tbody>${os.map(o=>`<tr><td><b>#${o.no}</b>${o.who?` <span class="small mute">${esc(o.who)}</span>`:''}</td><td class="small">${o.lines.map(l=>l.q+' '+esc(l.name)).join(', ')}</td><td class="n">${moneyC(o.totalC)}</td><td class="n"><div class="row" style="justify-content:flex-end"><button data-act="printOrd" data-no="${o.no}" data-k="receipt">Receipt</button><button data-act="printOrd" data-no="${o.no}" data-k="kitchen">Ticket</button></div></td></tr>`).join('')}</tbody></table></div>`:'<p class="small mute">Orders you send show here, ready to print.</p>'}
+   <details style="margin-top:8px" ${UI.prOpen?'open':''}><summary class="small" data-act="prToggle"><b>Printer settings</b></summary>${printerPanel().replace('<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">Printer</h2>','<div style="margin-top:8px">')}</details></div>`}
+
 /* ---------- no-sign-up demo: a sample diner in memory only; never saved, never touches a real store ---------- */
 let DEMO=false,REAL=null;
 const dayOff=n=>{const d=new Date(today()+'T12:00:00');d.setDate(d.getDate()+n);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
@@ -1093,7 +1098,7 @@ function invoicePanel(dis){const V=UI.inv;
     <label class="row small"><input type="checkbox" id="invKeep" ${V.keep?'checked':''} style="min-height:0"> Remember these matches</label>
     <div class="row" style="margin-top:8px"><button class="pri" data-act="invGo" ${dis}>Add deliveries</button><button data-act="invCancel">Cancel</button></div></div>`}
 function ordersList(D){const os=(D.orders||[]).slice().reverse();if(!os.length)return'<p class="small mute">No orders.</p>';
-  return `<div class="scroll"><table><tbody>${os.slice(0,30).map(o=>`<tr><td>#${o.no}${o.source?` <span class="small mute">${esc(o.source)}</span>`:''}</td><td class="small">${o.lines.map(l=>l.q+' '+esc(l.name)).join(', ')}</td><td class="n">${moneyC(o.totalC)}</td><td><span class="pill ${o.status==='Done'?(o.refunded?'un':'ok'):o.status==='Cancelled'?'no':'no'}">${o.refunded?'Refunded':o.status==='Done'?'Sale':esc(o.status)}</span></td><td class="n"><button data-act="printOrd" data-no="${o.no}" data-k="receipt">Receipt</button>${o.status==='Done'&&!o.refunded?`<button data-act="refund" data-no="${o.no}" ${D.closed?'disabled':''}>Refund</button>`:''}</td></tr>`).join('')}</tbody></table></div><p class="small mute">A refund takes the money out of sales. The food was still used, so stock and usage keep it.</p>`}
+  return `<div class="scroll"><table><tbody>${os.slice(0,30).map(o=>`<tr><td>#${o.no}${o.source?` <span class="small mute">${esc(o.source)}</span>`:''}</td><td class="small">${o.lines.map(l=>l.q+' '+esc(l.name)).join(', ')}</td><td class="n">${moneyC(o.totalC)}</td><td><span class="pill ${o.status==='Done'?(o.refunded?'un':'ok'):o.status==='Cancelled'?'no':'no'}">${o.refunded?'Refunded':o.status==='Done'?'Sale':esc(o.status)}</span></td><td class="n">${o.status==='Done'&&!o.refunded?`<button data-act="refund" data-no="${o.no}" ${D.closed?'disabled':''}>Refund</button>`:''}</td></tr>`).join('')}</tbody></table></div><p class="small mute">A refund takes the money out of sales. The food was still used, so stock and usage keep it.</p>`}
 function importsList(d,D){if(!(D.imports||[]).length)return'';return `<p class="small"><b>Imported sales reports:</b> ${D.imports.map((b,i)=>`${esc(b.file)} <button class="del" data-act="rmImport" data-d="${esc(d)}" data-i="${i}">Remove</button>`).join(' ')}</p>`}
 
 /* ---------- photo counting ---------- */
@@ -1230,12 +1235,12 @@ function register(){
     <div class="row" style="margin-bottom:10px"><input id="who" placeholder="Name for pickup (optional)" aria-label="Name for pickup" value="${esc(UI.who||'')}" style="flex:1"></div>
     <div class="row"><button class="pri" data-act="sendOrder" ${UI.ticket.length?'':'disabled'} style="flex:1">Send to kitchen</button><button data-act="clearTicket" ${UI.ticket.length?'':'disabled'}>Clear</button></div>
     <p class="small mute" style="margin-top:10px">Take payment on your card reader for now. An order counts as a sale, and takes stock off, once the kitchen marks it picked up.</p>
-   </div></div>`;
+   </div></div>${registerPrint()}`;
 }
 function kitchen(){
   const D=dayRec(UI.day),open=(D.orders||[]).filter(o=>o.status!=='Done'&&o.status!=='Cancelled'),lab={New:'Start',Preparing:'Mark ready',Ready:'Picked up'};
   return `<h1>Kitchen: ${open.length} open order${open.length===1?'':'s'}</h1><p class="small mute">Orders from the register show here. Tap to move each one along.</p>${hfBar()}
-   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px">${open.map(o=>{const mins=Math.floor((Date.now()-new Date(o.t))/60000);return `<div class="panel ${o.status==='Ready'?'soft':''}"><div class="row" style="justify-content:space-between"><h3 style="margin:0">#${o.no}</h3><span class="pill ${mins>=10?'bad':o.status==='Ready'?'ok':'no'}">${o.status==='Ready'?'Ready for pickup':esc(o.status)} · ${mins} min</span></div>${o.who||o.source?`<p class="small mute" style="margin:4px 0 0">${esc([o.who,o.source].filter(Boolean).join(' · '))}</p>`:''}<ul style="padding-left:18px;margin:10px 0">${o.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.name)}${l.mods?.length?`<div class="small mute">${esc(l.mods.join(', '))}</div>`:''}</li>`).join('')}</ul><div class="row"><button class="pri" data-act="bump" data-no="${o.no}" style="flex:1">${lab[o.status]}</button><button data-act="printOrd" data-no="${o.no}" data-k="kitchen" aria-label="Print ticket">Print</button><button class="del" data-act="cancelOrder" data-no="${o.no}">Cancel</button></div></div>`}).join('')||'<p class="mute">No open orders.</p>'}</div>`;
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px">${open.map(o=>{const mins=Math.floor((Date.now()-new Date(o.t))/60000);return `<div class="panel ${o.status==='Ready'?'soft':''}"><div class="row" style="justify-content:space-between"><h3 style="margin:0">#${o.no}</h3><span class="pill ${mins>=10?'bad':o.status==='Ready'?'ok':'no'}">${o.status==='Ready'?'Ready for pickup':esc(o.status)} · ${mins} min</span></div>${o.who||o.source?`<p class="small mute" style="margin:4px 0 0">${esc([o.who,o.source].filter(Boolean).join(' · '))}</p>`:''}<ul style="padding-left:18px;margin:10px 0">${o.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.name)}${l.mods?.length?`<div class="small mute">${esc(l.mods.join(', '))}</div>`:''}</li>`).join('')}</ul><div class="row"><button class="pri" data-act="bump" data-no="${o.no}" style="flex:1">${lab[o.status]}</button><button class="del" data-act="cancelOrder" data-no="${o.no}">Cancel</button></div></div>`}).join('')||'<p class="mute">No open orders.</p>'}</div>`;
 }
 
 function emptyItems(){return `<h1>No items yet</h1><p>Add your stock items first, by hand or from an Excel or CSV file.</p><div class="row"><button class="pri" data-act="import">Import Excel or CSV</button><button data-tab="items">Add items by hand</button></div>`}
@@ -1296,7 +1301,6 @@ function data(){
      <p class="small mute" style="margin-top:8px">Restaurant365's count import takes item ID, item name and quantity with no header row. A PAR Data Central template needs a sample export from your store.</p>
      <h3 style="margin-top:18px">Backup</h3><div class="row"><button data-act="backup">Save backup (.json)</button><button data-act="restore">Restore backup</button><button class="del" data-act="wipe">Erase all data</button></div></div></div>
    ${hosted()&&!standalone()?`<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">Get the app</h2><p class="small mute">Install CookAIe on this tablet or phone so it opens like an app and works offline, or download the app file to keep a copy.</p><div class="row">${installBits()}</div></div>`:''}
-   ${printerPanel()}
    ${squarePanel()}
    ${planPanel()}
    ${aiSettingsPanel()}
@@ -1348,10 +1352,11 @@ document.addEventListener('click',async e=>{
   if(a==='demoStart'){demoStart();return}
   if(a==='demoExit'){demoExit(false);return}
   if(a==='demoTrial'){demoExit(true);return}
+  if(a==='prToggle'){UI.prOpen=!UI.prOpen;return}
   if(a==='printOrd'){const o=(dayRec(UI.day).orders||[]).find(x=>x.no===+d.no);printOrder(o,d.k==='receipt'?'receipt':'kitchen');return}
   if(a==='prTest'){printLines(ticketLines({no:1,t:new Date().toISOString(),lines:[{name:'Cheeseburger',q:2,priceC:899},{name:'Fries',q:1,priceC:349,mods:['no salt']}],totalC:2147},'receipt'));return}
-  if(a==='prUsb'){usbConnect().then(()=>{toast('USB printer connected.');render()}).catch(e=>{if(e.name!=='NotFoundError')toast(e.message)});return}
-  if(a==='prBt'){btConnect().then(()=>{toast('Bluetooth printer connected.');render()}).catch(e=>{if(e.name!=='NotFoundError')toast(e.message)});return}
+  if(a==='prUsb'){usbConnect().then(()=>{toast('USB printer connected.');UI.prOpen=true;render()}).catch(e=>{if(e.name!=='NotFoundError')toast(e.message)});return}
+  if(a==='prBt'){btConnect().then(()=>{toast('Bluetooth printer connected.');UI.prOpen=true;render()}).catch(e=>{if(e.name!=='NotFoundError')toast(e.message)});return}
   if(a==='closeOpen'){UI.closeOpen=!UI.closeOpen;render();return}
   if(a==='closeCopy'){const t=closeText(closeSummary(UI.day));(navigator.clipboard?.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Summary copied. Paste it in a text.')).catch(()=>{prompt('Copy this summary:',t)});return}
   if(a==='hfTest'){speak('This is how CookAIe will read new orders. New order 12. 2 cheeseburgers, 1 fries.');toast(('speechSynthesis' in window)?'Playing a sample order.':'This browser cannot speak. Try Chrome or Safari.');return}
@@ -1448,7 +1453,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k={typed
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(t.id==='day'){if(t.value){UI.day=t.value;PH.img=null;render()}return}
-  if(t.id==='prW'||t.id==='prConn'||t.id==='prAuto'){prS()[{prW:'width',prConn:'conn',prAuto:'auto'}[t.id]]=t.value;save();render();return}
+  if(t.id==='prW'||t.id==='prConn'||t.id==='prAuto'){prS()[{prW:'width',prConn:'conn',prAuto:'auto'}[t.id]]=t.value;UI.prOpen=true;save();render();return}
   if(t.id==='prHead'||t.id==='prFoot'){prS()[t.id==='prHead'?'header':'footer']=t.value.slice(0,80);save();return}
   if(d.invcost!=null&&UI.inv?.rows?.[+d.invcost]){UI.inv.rows[+d.invcost].setCost=t.checked;return}
   if(t.id==='sqLoc'){if(t.value)sqCall('location',{locationId:t.value}).then(j=>{Object.assign(SQ,j);render()}).catch(e=>toast(e.message));return}
