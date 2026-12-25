@@ -24,6 +24,10 @@ database_name = "cookaie-db"
 STRIPE_PRICE_CREW = "price_1UqMT72Xqy66cyXPmIHqszEj"
 STRIPE_PRICE_KITCHEN = "price_1UqMTD2Xqy66cyXPwf3LOSvz"
 STRIPE_PRICE_GROUP = "price_1UqMTD2Xqy66cyXP2ltOQpdb"
+# Yearly prices (2 months free)
+STRIPE_PRICE_CREW_YEAR = "price_1UqNwS2Xqy66cyXPvchQrtyW"
+STRIPE_PRICE_KITCHEN_YEAR = "price_1UqNwS2Xqy66cyXPreQNmutL"
+STRIPE_PRICE_GROUP_YEAR = "price_1UqNwT2Xqy66cyXPYOevOJTU"
 
 # Square: "production" for real stores ("sandbox" only for testing). SQUARE_APP_ID and SQUARE_APP_SECRET are Secrets.
 SQUARE_ENV = "production"

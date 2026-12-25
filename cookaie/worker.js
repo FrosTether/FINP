@@ -10,7 +10,7 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS signups (
   id TEXT PRIMARY KEY, store TEXT NOT NULL, owner TEXT NOT NULL, email TEXT NOT NULL,
   trial_start TEXT NOT NULL, trial_end TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'trial',
   device TEXT, ip_hash TEXT, created TEXT NOT NULL)`;
-const EXTRA = ["plan TEXT", "stripe_customer TEXT", "stripe_sub TEXT", "sub_status TEXT", "quantity INTEGER", "billing_updated TEXT"];
+const EXTRA = ["plan TEXT", "stripe_customer TEXT", "stripe_sub TEXT", "sub_status TEXT", "quantity INTEGER", "billing_updated TEXT", "bill_interval TEXT"];
 const PLANS = ["free", "crew", "kitchen", "group"];
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const clean = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -24,8 +24,11 @@ async function ensureSchema(db) {
   for (const q of SQUARE_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   schemaReady = true;
 }
-const priceFor = (env, plan) => ({ crew: env.STRIPE_PRICE_CREW, kitchen: env.STRIPE_PRICE_KITCHEN, group: env.STRIPE_PRICE_GROUP })[plan];
-const planForPrice = (env, price) => ["crew", "kitchen", "group"].find(p => priceFor(env, p) && priceFor(env, p) === price) || null;
+const priceFor = (env, plan, interval = "month") => (interval === "year"
+  ? { crew: env.STRIPE_PRICE_CREW_YEAR, kitchen: env.STRIPE_PRICE_KITCHEN_YEAR, group: env.STRIPE_PRICE_GROUP_YEAR }
+  : { crew: env.STRIPE_PRICE_CREW, kitchen: env.STRIPE_PRICE_KITCHEN, group: env.STRIPE_PRICE_GROUP })[plan];
+const planForPrice = (env, price) => ["crew", "kitchen", "group"].find(p => price && (priceFor(env, p) === price || priceFor(env, p, "year") === price)) || null;
+const intervalForPrice = (env, price) => ["crew", "kitchen", "group"].some(p => price && priceFor(env, p, "year") === price) ? "year" : "month";
 
 async function stripe(env, method, path, params) {
   const body = params ? new URLSearchParams(params).toString() : undefined;
@@ -55,12 +58,12 @@ async function applySubscription(env, sub) {
   const item = sub.items?.data?.[0];
   const plan = planForPrice(env, item?.price?.id);
   const live = ["active", "trialing", "past_due"].includes(sub.status);
-  await env.DB.prepare("UPDATE signups SET stripe_customer = ?, stripe_sub = ?, sub_status = ?, plan = COALESCE(?, plan), quantity = ?, status = ?, billing_updated = ? WHERE id = ?")
-    .bind(typeof sub.customer === "string" ? sub.customer : sub.customer?.id, sub.id, sub.status, live ? plan : "free", item?.quantity || 1, live ? "subscribed" : "ended", new Date().toISOString(), id).run();
+  await env.DB.prepare("UPDATE signups SET stripe_customer = ?, stripe_sub = ?, sub_status = ?, plan = COALESCE(?, plan), quantity = ?, status = ?, billing_updated = ?, bill_interval = ? WHERE id = ?")
+    .bind(typeof sub.customer === "string" ? sub.customer : sub.customer?.id, sub.id, sub.status, live ? plan : "free", item?.quantity || 1, live ? "subscribed" : "ended", new Date().toISOString(), intervalForPrice(env, item?.price?.id), id).run();
 }
 
 async function billingStatus(env, row) {
-  return { id: row.id, plan: row.plan || null, subStatus: row.sub_status || null, quantity: row.quantity || null, trialStart: row.trial_start, trialEnd: row.trial_end, billing: !!row.stripe_customer, billingReady: !!env.STRIPE_SECRET_KEY };
+  return { id: row.id, plan: row.plan || null, subStatus: row.sub_status || null, quantity: row.quantity || null, interval: row.bill_interval || null, trialStart: row.trial_start, trialEnd: row.trial_end, billing: !!row.stripe_customer, billingReady: !!env.STRIPE_SECRET_KEY };
 }
 
 export default {
@@ -134,7 +137,8 @@ export default {
       if (!env.STRIPE_SECRET_KEY) return json({ error: "Billing is not set up yet" }, 503);
 
       if (url.pathname === "/api/checkout") {
-        const plan = ["crew", "kitchen", "group"].includes(b.plan) ? b.plan : null, price = plan && priceFor(env, plan);
+        const interval = b.interval === "year" ? "year" : "month";
+        const plan = ["crew", "kitchen", "group"].includes(b.plan) ? b.plan : null, price = plan && priceFor(env, plan, interval);
         if (!price) return json({ error: "This plan is not set up for billing yet" }, 400);
         if (row.stripe_sub && ["active", "trialing", "past_due"].includes(row.sub_status)) return json({ error: "You already have a plan. Use Manage billing to change it." }, 409);
         const min = plan === "group" ? 3 : 1, qty = Math.max(min, Math.min(200, parseInt(b.locations, 10) || min));
@@ -142,7 +146,7 @@ export default {
         const p = {
           mode: "subscription", client_reference_id: id, "line_items[0][price]": price, "line_items[0][quantity]": String(qty),
           "line_items[0][adjustable_quantity][enabled]": "true", "line_items[0][adjustable_quantity][minimum]": String(min), "line_items[0][adjustable_quantity][maximum]": "200",
-          "subscription_data[metadata][signup_id]": id, "subscription_data[metadata][plan]": plan, "metadata[signup_id]": id,
+          "subscription_data[metadata][signup_id]": id, "subscription_data[metadata][plan]": plan, "subscription_data[metadata][interval]": interval, "metadata[signup_id]": id,
           success_url: base + "?billing=done", cancel_url: base + "?billing=cancel", allow_promotion_codes: "true",
         };
         if (row.stripe_customer) p.customer = row.stripe_customer; else p.customer_email = row.email;
