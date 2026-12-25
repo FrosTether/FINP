@@ -125,7 +125,7 @@ export async function squareApi(env, url, path, b, row) {
     const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
     await env.DB.prepare("DELETE FROM square_states WHERE created < ?").bind(new Date(Date.now() - 3600e3).toISOString()).run();
     await env.DB.prepare("INSERT INTO square_states (state, account_id, created) VALUES (?, ?, ?)").bind(state, row.id, new Date().toISOString()).run();
-    const q = new URLSearchParams({ client_id: env.SQUARE_APP_ID, scope: SCOPES.join(" "), session: "false", state });
+    const q = new URLSearchParams({ client_id: env.SQUARE_APP_ID, scope: SCOPES.join(" "), state });
     return json({ url: base(env) + "/oauth2/authorize?" + q.toString() });
   }
   if (path === "disconnect") {
