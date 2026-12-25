@@ -27,8 +27,9 @@ async function ensureSchema(db) {
 const priceFor = (env, plan, interval = "month") => (interval === "year"
   ? { crew: env.STRIPE_PRICE_CREW_YEAR, kitchen: env.STRIPE_PRICE_KITCHEN_YEAR, group: env.STRIPE_PRICE_GROUP_YEAR }
   : { crew: env.STRIPE_PRICE_CREW, kitchen: env.STRIPE_PRICE_KITCHEN, group: env.STRIPE_PRICE_GROUP })[plan];
-const planForPrice = (env, price) => ["crew", "kitchen", "group"].find(p => price && (priceFor(env, p) === price || priceFor(env, p, "year") === price)) || null;
-const intervalForPrice = (env, price) => ["crew", "kitchen", "group"].some(p => price && priceFor(env, p, "year") === price) ? "year" : "month";
+const legacy = (env, price) => String(env.STRIPE_PRICES_LEGACY || "").split(",").map(s => s.trim().split(":")).find(([id]) => id && id === price);
+const planForPrice = (env, price) => ["crew", "kitchen", "group"].find(p => price && (priceFor(env, p) === price || priceFor(env, p, "year") === price)) || legacy(env, price)?.[1] || null;
+const intervalForPrice = (env, price) => ["crew", "kitchen", "group"].some(p => price && priceFor(env, p, "year") === price) ? "year" : (legacy(env, price)?.[2] === "year" ? "year" : "month");
 
 async function stripe(env, method, path, params) {
   const body = params ? new URLSearchParams(params).toString() : undefined;
