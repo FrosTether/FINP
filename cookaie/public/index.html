@@ -841,7 +841,9 @@ async function claudeServer(body,opt={}){
     if(j.stop_reason==='max_tokens')throw new AIError('The answer was too long and got cut off. Try a smaller photo or a narrower question.','long');
     return j}
   throw last}
-async function claudeCall(body,opt){const j=await claudeRaw(body,opt);return (j.content||[]).filter(b=>b.type==='text').map(b=>b.text)}
+// answers show as plain text, so markdown bold and headings are taken out
+const aiPlain=t=>String(t).replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#{1,6}\s+/gm,'');
+async function claudeCall(body,opt){const j=await claudeRaw(body,opt);return (j.content||[]).filter(b=>b.type==='text').map(b=>aiPlain(b.text))}
 // Structured answer checked against the schema by the API. A failed fill is retried once; bad JSON never reaches the app.
 async function claudeJson(prompt,schema,image,opt={}){const content=[];if(image)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:image}});content.push({type:'text',text:prompt});
   const body={...(opt.system?{system:opt.system}:{}),messages:[{role:'user',content}],output_config:{format:{type:'json_schema',schema}}};
