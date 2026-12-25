@@ -175,6 +175,32 @@ export async function syncApi(env, request, op, b) {
     return json({ ok: true });
   }
 
+  // the other stores on this account, for transfers (any phone of the account)
+  if (op === "peers") return json({ stores: (await storesOf(env, d.signup_id)).filter(x => x.slot !== d.slot).map(x => ({ slot: x.slot, name: x.name })) });
+  // send stock to another store of the same account: it lands in that store's inbox to accept
+  if (op === "transfer") {
+    if (!planInfo(row).ok) return notPaid();
+    const to = clean(b.to, 20);
+    if (!to || to === d.slot) return json({ error: "Pick the store to send to." }, 400);
+    const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, 40).map(l => ({ name: clean(l.name, 80), unit: clean(l.unit, 20), qty: Math.max(0, Math.min(1e6, Number(l.qty) || 0)), cost: Math.max(0, Math.min(1e5, Number(l.cost) || 0)) })).filter(l => l.name && l.qty > 0);
+    if (!lines.length) return json({ error: "Add at least one item with a quantity." }, 400);
+    const tkey = docKey(d.signup_id, to), from = (await getDoc(env, key))?.name || "another store";
+    const entry = { id: "tr" + Date.now().toString(36) + randHex(3), from, fromSlot: d.slot, who: clean(b.who, 40) || d.name, at: new Date().toISOString(), lines };
+    for (let tries = 0; tries < 4; tries++) {
+      const doc = await getDoc(env, tkey);
+      if (!doc) return json({ error: "That store was not found." }, 404);
+      let data = JSON.parse(doc.data);
+      const c = Array.isArray(data.inbox) ? { p: ["inbox", "#id=" + entry.id], v: entry, at: 0 } : { p: ["inbox"], v: [entry] };
+      data = applyChange(data, c);
+      const seq = doc.seq + 1, text = JSON.stringify(data), now = entry.at;
+      const up = await env.DB.prepare("UPDATE sync_docs SET data = ?, seq = ?, updated = ? WHERE key = ? AND seq = ?").bind(text, seq, now, tkey, doc.seq).run();
+      if (!up.meta?.changes) continue;
+      await env.DB.prepare("INSERT OR IGNORE INTO sync_changes (store_key, seq, path, val, old, del, at_idx, who, device, at, conflict) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(tkey, seq, JSON.stringify(c.p), JSON.stringify(c.v), null, 0, c.at ?? null, entry.who + " (" + from + ")", d.name, now, 0).run();
+      return json({ ok: true, id: entry.id });
+    }
+    return json({ error: "Busy saving. Try again shortly." }, 409);
+  }
+
   // everything below is for the owner's phone only
   if (!owner) return json({ error: "Only the owner's phone can do that." }, 403);
   if (op === "code") {
