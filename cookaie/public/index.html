@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CookAIe · All-in-one AI food inventory</title>
+<title>CookAIe · The AI assistant for your kitchen</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0a5cff">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="claude:search" content="Fare & Square is a working kitchen inventory program for restaurants. Staff ring up orders on a register by tapping or speaking, managers import items and menus from Excel or CSV, count stock on a count sheet or from photos with an on-device counter and tap-to-fix markers, log deliveries, waste and sales, close the day, and see usage, food cost, cost per plate and a suggested order, then export Excel or CSV files. Clean white back-office layout with blue buttons, like an inventory or food-cost app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -636,9 +640,9 @@ function signupView(){const mr=(a,b,c='')=>`<div class="mr"><span>${a}</span><b>
    featCard('AI helper','Add your own Claude key to read menus and invoices and to ask questions about your kitchen.',`<div class="mq">What should I order for the weekend?</div><div class="ma">2 cases of buns and 1 case of patties by Thursday.</div>`)];
   const cookie='<svg class="cookie" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0a5cff"/><circle cx="32" cy="32" r="20" fill="#f6d7a7"/><path d="M47 22a6 6 0 0 1-7-7 20 20 0 1 0 12 12 6 6 0 0 1-5-5z" fill="#e9bd7b"/><circle cx="25" cy="27" r="3" fill="#5b3a1e"/><circle cx="36" cy="37" r="3" fill="#5b3a1e"/><circle cx="27" cy="40" r="2.4" fill="#5b3a1e"/><circle cx="38" cy="25" r="2" fill="#5b3a1e"/></svg>';
   const ben=[['Know what to order','Live stock and par tell you before you run out, case by case.'],['Know your food cost','Recipes, counts and sales add up to cost per plate and food cost %.'],['Faster tickets','Orders go from the register, phone or email straight to the kitchen screen.'],['Built for the line','Big buttons, voice orders, prep call-outs, and it keeps working offline.']];
-  return `<div class="land"><div class="row" style="gap:14px;align-items:center">${cookie}<p class="kicker" style="margin:0">Introducing</p></div><h1 class="brandh">${BRAND}</h1><p class="say">Say it like cookie.</p><p class="lead">Your kitchen's AI assistant for inventory, prep and food cost.</p>
+  return `<div class="land"><div class="row" style="gap:14px;align-items:center">${cookie}<p class="kicker" style="margin:0">Free ${TRIAL_DAYS}-day trial · no card</p></div><h1 class="brandh">${BRAND}</h1><p class="say">Say it like cookie.</p><p class="lead">The AI assistant for your kitchen: inventory, prep and food cost in one app.</p>
    <p class="mute" style="font-size:18px;max-width:60ch">One app for the register, the kitchen screen, prep timers, counts, deliveries and the food-cost math, on the tablet you already have. Free for ${TRIAL_DAYS} days, no card.</p>
-   <div class="row" style="margin-top:14px"><a class="btn pri" href="#trial">Start your free trial</a><a class="btn" href="#features">See what it does</a></div>
+   <div class="row" style="margin-top:14px"><a class="btn pri" href="#trial">Start your free trial</a><a class="btn" href="#features">See what it does</a>${installBits()}</div>
    <div class="bens">${ben.map(([a,b])=>`<div><h3>${a}</h3><p class="small mute">${b}</p></div>`).join('')}</div></div>
    <h2 id="features">What CookAIe does</h2><p class="small mute">Example screens.</p><div class="feats">${feats.join('')}</div>
    <div class="panel" id="trial" style="margin-top:22px;max-width:560px"><h2 style="margin-top:0">Start your free ${TRIAL_DAYS}-day trial</h2><p class="small mute">No card is needed, and nothing is charged.</p><div style="display:grid;gap:10px">
@@ -647,6 +651,17 @@ function signupView(){const mr=(a,b,c='')=>`<div class="mr"><span>${a}</span><b>
     <label class="small" style="display:grid;gap:4px">Email<input id="suEmail" type="email" autocomplete="email" inputmode="email"></label>
     <button class="pri" data-act="signup">Start free trial</button></div>
     <p class="small mute" style="margin-top:10px">Your kitchen data stays on this device. Only your name, email and restaurant name are sent, so we can keep your trial and approve your store.</p></div>`}
+
+/* ---------- install on a device, and a downloadable copy ---------- */
+let INSTALL=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL=e;if(!document.activeElement?.matches?.('input,textarea,select'))render()});
+window.addEventListener('appinstalled',()=>{INSTALL=null;toast('CookAIe is installed. Open it from your home screen.')});
+const hosted=()=>!window.claude&&/^https?:/.test(globalThis.location?.protocol||'');
+const standalone=()=>!!(globalThis.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone);
+function installBits(){if(!hosted()||standalone())return'';
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent||'');
+  return (INSTALL?'<button data-act="install">Install the app</button>':'')+'<a class="btn" href="/" download="CookAIe.html">Download the app file</a>'+(!INSTALL?`<p class="small mute" style="flex-basis:100%;margin:4px 0 0">${ios?'To install on iPhone or iPad: tap Share, then Add to Home Screen.':'To install: open your browser menu and choose Install app or Add to Home screen.'}</p>`:'')}
+if(hosted()&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 function doSignup(){const store=$('suStore').value.trim(),owner=$('suOwner').value.trim(),email=$('suEmail').value.trim().toLowerCase();
   if(!store||!owner)return toast('Type your restaurant name and your name');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return toast('Type a valid email');
@@ -926,6 +941,7 @@ function data(){
    <div class="panel"><h2 style="margin-top:0">Export for ${esc(UI.day)}</h2><div class="row"><button class="pri" data-act="exCountXlsx">Count (.xlsx)</button><button data-act="exCountCsv">Count (.csv)</button><button data-act="exR365">Restaurant365 count (.csv)</button><button data-act="exReport">Full report (.xlsx)</button><button data-act="exOrder">Order (.csv)</button></div>
      <p class="small mute" style="margin-top:8px">Restaurant365's count import takes item ID, item name and quantity with no header row. A PAR Data Central template needs a sample export from your store.</p>
      <h3 style="margin-top:18px">Backup</h3><div class="row"><button data-act="backup">Save backup (.json)</button><button data-act="restore">Restore backup</button><button class="del" data-act="wipe">Erase all data</button></div></div></div>
+   ${hosted()&&!standalone()?`<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">Get the app</h2><p class="small mute">Install CookAIe on this tablet or phone so it opens like an app and works offline, or download the app file to keep a copy.</p><div class="row">${installBits()}</div></div>`:''}
    ${aiSettingsPanel()}
    <p class="small mute" style="margin-top:18px">Photo reading uses Tesseract.js, open source under the Apache License 2.0. Its license is in vendor/tesseract/LICENSE.txt.</p>`;
 }
@@ -972,6 +988,7 @@ document.addEventListener('click',async e=>{
   if(a==='refund'){const o=D.orders.find(x=>x.no===+d.no);if(o&&o.status==='Done'&&!o.refunded&&await ask(`Refund order #${o.no}?`,`${moneyC(o.totalC)} comes out of sales. Give the money back on your card reader. The food still counts as used.`)){o.refunded=true;o.refundedAt=new Date().toISOString();log(`Refunded order #${o.no}`);render()}return}
   if(a==='hideNote'){UI.note='';showBanner();return}
   if(a==='signup'){doSignup();return}
+  if(a==='install'){if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render()})}return}
   if(a==='aiSave'){const v=($('aiKeyIn')?.value||'').trim();if(!/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(v))return toast('That does not look like a Claude API key. It starts with sk-ant-');try{localStorage.setItem(AI_KEY,v)}catch(e){return toast('This browser would not save the key')}log('Added a Claude API key on this device');render();toast('Key saved on this device');return}
   if(a==='aiRemove'){if(await ask('Remove the Claude key from this device?','The AI helper turns off here. Everything else keeps working.')){try{localStorage.removeItem(AI_KEY)}catch(e){}log('Removed the Claude API key from this device');UI.askA='';render()}return}
   if(a==='askGo'){const q=($('askQ')?.value||'').trim();if(!q)return toast('Type a question');UI.askQ=q;askCookAIe(q);return}
