@@ -8,6 +8,7 @@
 import { SQUARE_SCHEMA, squareApi, squareCallback, squareWebhook } from "./square.js";
 import { SYNC_SCHEMA, syncApi } from "./sync.js";
 import { AI_SCHEMA, aiApi } from "./aiproxy.js";
+import { PUSH_SCHEMA, pushApi, pushCron } from "./push.js";
 const TRIAL_DAYS = 7;
 const SCHEMA = `CREATE TABLE IF NOT EXISTS signups (
   id TEXT PRIMARY KEY, store TEXT NOT NULL, owner TEXT NOT NULL, email TEXT NOT NULL,
@@ -27,6 +28,7 @@ async function ensureSchema(db) {
   for (const q of SQUARE_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   for (const q of SYNC_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   for (const q of AI_SCHEMA) await db.exec(q);
+  for (const q of PUSH_SCHEMA) await db.exec(q);
   await db.exec("CREATE TABLE IF NOT EXISTS owner_alerts (at TEXT NOT NULL, subject TEXT, error TEXT)");
   await db.exec("CREATE TABLE IF NOT EXISTS news (email TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created TEXT NOT NULL, ip_hash TEXT, source TEXT, unsubscribed TEXT)");
   schemaReady = true;
@@ -97,6 +99,10 @@ async function billingStatus(env, row) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    await ensureSchema(env.DB);
+    ctx.waitUntil(pushCron(env));
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/stripe-webhook") {
@@ -139,6 +145,7 @@ export default {
 
       if (url.pathname.startsWith("/api/sync/")) return syncApi(env, request, url.pathname.slice(10), b);
       if (url.pathname.startsWith("/api/ai/")) return aiApi(env, url.pathname.slice(8), b);
+      if (url.pathname.startsWith("/api/push/")) return pushApi(env, url.pathname.slice(10), b);
       if (url.pathname === "/api/news") {
         const email = clean(b.email, 120).toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Type a full email address." }, 400);
