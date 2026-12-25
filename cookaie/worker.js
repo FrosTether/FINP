@@ -34,6 +34,7 @@ async function ensureSchema(db) {
 const priceFor = (env, plan, interval = "month") => (interval === "year"
   ? { crew: env.STRIPE_PRICE_CREW_YEAR, kitchen: env.STRIPE_PRICE_KITCHEN_YEAR, group: env.STRIPE_PRICE_GROUP_YEAR }
   : { crew: env.STRIPE_PRICE_CREW, kitchen: env.STRIPE_PRICE_KITCHEN, group: env.STRIPE_PRICE_GROUP })[plan];
+const launchOn = (env, now = Date.now()) => !!env.STRIPE_LAUNCH_COUPON && now < Date.parse(env.LAUNCH_UNTIL || "2027-04-01T04:00:00Z");
 const legacy = (env, price) => String(env.STRIPE_PRICES_LEGACY || "").split(",").map(s => s.trim().split(":")).find(([id]) => id && id === price);
 const planForPrice = (env, price) => ["crew", "kitchen", "group"].find(p => price && (priceFor(env, p) === price || priceFor(env, p, "year") === price)) || legacy(env, price)?.[1] || null;
 const intervalForPrice = (env, price) => ["crew", "kitchen", "group"].some(p => price && priceFor(env, p, "year") === price) ? "year" : (legacy(env, price)?.[2] === "year" ? "year" : "month");
@@ -199,8 +200,10 @@ export default {
           mode: "subscription", client_reference_id: id, "line_items[0][price]": price, "line_items[0][quantity]": String(qty),
           "line_items[0][adjustable_quantity][enabled]": "true", "line_items[0][adjustable_quantity][minimum]": String(min), "line_items[0][adjustable_quantity][maximum]": "200",
           "subscription_data[metadata][signup_id]": id, "subscription_data[metadata][plan]": plan, "subscription_data[metadata][interval]": interval, "metadata[signup_id]": id,
-          success_url: base + "?billing=done", cancel_url: base + "?billing=cancel", allow_promotion_codes: "true",
+          success_url: base + "?billing=done", cancel_url: base + "?billing=cancel",
         };
+        // Launch offer: 50% off the first 3 months on monthly plans, applied for them. Stripe won't take a typed code too.
+        if (launchOn(env) && interval === "month") p["discounts[0][coupon]"] = env.STRIPE_LAUNCH_COUPON; else p.allow_promotion_codes = "true";
         if (row.stripe_customer) p.customer = row.stripe_customer; else p.customer_email = row.email;
         // the first charge waits for the end of the free trial; Stripe needs at least 2 days left to set one
         const trialEnd = Math.floor(Date.parse(row.trial_end) / 1000);

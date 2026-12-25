@@ -25,18 +25,22 @@ database_name = "cookaie-db"
 
 # Stripe price IDs (test mode, account "Finux"). Not secret. The two Stripe keys are Secrets added in the Cloudflare dashboard.
 [vars]
-STRIPE_PRICE_CREW = "price_1UqOMV2Xqy66cyXPuheulN8C"
-STRIPE_PRICE_KITCHEN = "price_1UqOMj2Xqy66cyXPbpjXdwze"
-STRIPE_PRICE_GROUP = "price_1UqOMk2Xqy66cyXPgU4roxUg"
-# Yearly prices (2 months free)
-STRIPE_PRICE_CREW_YEAR = "price_1UqOMi2Xqy66cyXP6dkIcPkE"
-STRIPE_PRICE_KITCHEN_YEAR = "price_1UqOMk2Xqy66cyXPDylaAa6h"
-STRIPE_PRICE_GROUP_YEAR = "price_1UqOMl2Xqy66cyXPIiWBASxu"
+STRIPE_PRICE_CREW = "price_1UqZBs2Xqy66cyXPATI9mrOC"
+STRIPE_PRICE_KITCHEN = "price_1UqZBt2Xqy66cyXPomdoh49o"
+STRIPE_PRICE_GROUP = "price_1UqZBv2Xqy66cyXPaDWo7BkB"
+# Yearly prices (2 months free). Dec 25: Crew $59/$590, Kitchen $149/$1490, Group $129/$1290 per store
+STRIPE_PRICE_CREW_YEAR = "price_1UqZBt2Xqy66cyXPogKdBNwG"
+STRIPE_PRICE_KITCHEN_YEAR = "price_1UqZBu2Xqy66cyXP8I7oh13R"
+STRIPE_PRICE_GROUP_YEAR = "price_1UqZBv2Xqy66cyXPnzEpUJfu"
 # Earlier prices, still recognised for any subscription made on them
-STRIPE_PRICES_LEGACY = "price_1UqMT72Xqy66cyXPmIHqszEj:crew:month,price_1UqMTD2Xqy66cyXPwf3LOSvz:kitchen:month,price_1UqMTD2Xqy66cyXP2ltOQpdb:group:month,price_1UqNwS2Xqy66cyXPvchQrtyW:crew:year,price_1UqNwS2Xqy66cyXPreQNmutL:kitchen:year,price_1UqNwT2Xqy66cyXPYOevOJTU:group:year"
+STRIPE_PRICES_LEGACY = "price_1UqOMV2Xqy66cyXPuheulN8C:crew:month,price_1UqOMj2Xqy66cyXPbpjXdwze:kitchen:month,price_1UqOMk2Xqy66cyXPgU4roxUg:group:month,price_1UqOMi2Xqy66cyXP6dkIcPkE:crew:year,price_1UqOMk2Xqy66cyXPDylaAa6h:kitchen:year,price_1UqOMl2Xqy66cyXPIiWBASxu:group:year,price_1UqMT72Xqy66cyXPmIHqszEj:crew:month,price_1UqMTD2Xqy66cyXPwf3LOSvz:kitchen:month,price_1UqMTD2Xqy66cyXP2ltOQpdb:group:month,price_1UqNwS2Xqy66cyXPvchQrtyW:crew:year,price_1UqNwS2Xqy66cyXPreQNmutL:kitchen:year,price_1UqNwT2Xqy66cyXPYOevOJTU:group:year"
 
 # Square: "production" for real stores ("sandbox" only for testing). SQUARE_APP_ID and SQUARE_APP_SECRET are Secrets.
 SQUARE_ENV = "production"
+
+# Launch offer: this Stripe coupon comes off monthly plans automatically for sign-ups until LAUNCH_UNTIL (UTC).
+STRIPE_LAUNCH_COUPON = "LAUNCH50"
+LAUNCH_UNTIL = "2027-04-01T04:00:00Z"
 
 # owner alerts (new sign-ups, plan changes). The address is the secret OWNER_EMAIL, a verified Email Routing destination.
 [[send_email]]
