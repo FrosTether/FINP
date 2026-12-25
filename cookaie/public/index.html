@@ -1880,7 +1880,7 @@ if(typeof document!=='undefined'&&document.addEventListener&&!window.__pxBound){
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const lang=()=>LS('cookaie.lang')||'en';
 const crewMode=()=>!!S.account&&(LS('cookaie.view')==='crew'||(!!S.account.member&&!(typeof SY!=='undefined'&&SY.role==='owner')&&LS('cookaie.view')!=='manager'));
-const MGR_TABS=['home','register','kitchen','count','orders','schedule'],MORE_TABS=[['prep','Prep','Prep list with spoken call-outs'],['day','Day log','Deliveries, waste and closing the day'],['team','Team','Messages and shift handoffs'],['reports','Reports','Food cost, variance, bookkeeper files'],['items','Items','Your stock items and pars'],['menu','Menu','Dishes, recipes, allergens'],['data','Settings','Import, export, plan, shared phones']];
+const MGR_TABS=['home','register','kitchen','count','orders','schedule'],MORE_TABS=[['prep','Prep','Prep list with spoken call-outs'],['day','Day log','Deliveries, waste and closing the day'],['team','Team','Messages and shift handoffs'],['reports','Reports','Money letter, vendor prices, food cost, bookkeeper files'],['items','Items','Your stock items and pars'],['menu','Menu','Dishes, recipes, allergens, price simulator'],['data','Settings','Import, export, plan, shared phones']];
 const CREW_TABS=['home','register','kitchen','prep','count','team'];
 const TAB_NAME={home:'Today',register:'Register',kitchen:'Kitchen',prep:'Prep',count:'Count',day:'Day log',orders:'Orders',schedule:'Schedule',team:'Team',reports:'Reports',items:'Items',menu:'Menu',data:'Settings',more:'More'};
 /* Spanish for crew screens */
@@ -2000,7 +2000,7 @@ const monthNow=()=>today().slice(0,7);
 function monthRange(m){const [y,mo]=m.split('-').map(Number);const end=new Date(Date.UTC(y,mo,0)).getUTCDate();return {from:`${m}-01`,to:`${m}-${String(end).padStart(2,'0')}`}}
 function boughtSince(vname,itemId,from,to){let q=0;for(const b of bills())if(b.vendor===vname&&b.day>=from&&b.day<=to)for(const l of b.lines)if(l.item===itemId)q+=num(l.qty);return q}
 function priceChangesIn(r){const L=(S.priceLog||[]).filter(p=>p.day>=r.from&&p.day<=r.to&&num(p.old)>0);
-  return L.map(p=>{const it=item(p.item),v=p.vendor||'Vendor',q=boughtSince(v,p.item,p.day,r.to);return {p,it,vendor:v,name:it?.name||p.item,unit:it?.unit||'',old:num(p.old),neu:num(p.new),pct:(num(p.new)-num(p.old))/num(p.old)*100,qty:q,cost:(num(p.new)-num(p.old))*q}})}
+  return L.map(p=>{const it=item(p.item),v=p.vendor||'Vendor not named on the invoice',q=boughtSince(v,p.item,p.day,r.to);return {p,it,vendor:v,name:it?.name||p.item,unit:it?.unit||'',old:num(p.old),neu:num(p.new),pct:(num(p.new)-num(p.old))/num(p.old)*100,qty:q,cost:(num(p.new)-num(p.old))*q}})}
 function scorecard(r){const by={};for(const c of priceChangesIn(r)){const v=by[c.vendor]??={vendor:c.vendor,ups:0,downs:0,upC:0,downC:0,lines:[]};v.lines.push(c);if(c.neu>c.old){v.ups++;v.upC+=c.cost}else{v.downs++;v.downC+=c.cost}}
   const spend={};for(const b of bills())if(b.day>=r.from&&b.day<=r.to)spend[b.vendor]=(spend[b.vendor]||0)+num(b.total);
   return Object.values(by).map(v=>({...v,net:v.upC+v.downC,spend:spend[v.vendor]||0})).sort((a,b)=>b.net-a.net)}
@@ -2019,7 +2019,7 @@ function simPanel(){const dishes=S.menu.filter(m=>m.recipe.length&&num(m.priceC)
   const m=dishes.find(x=>x.id===UI.mxSim)||dishes[0],p=num(m.priceC)/100,lo=Math.max(0.25,Math.floor(p*0.6*4)/4),hi=Math.ceil(p*1.6*4)/4,np=UI.mxSimP&&UI.mxSim===m.id?UI.mxSimP:p;
   return `<div class="panel" id="mxSim"><h2 style="margin-top:0">Menu price simulator</h2><p class="small mute">Slide the price and see what it does to margin and food cost before you change the menu.</p>
    <div class="grid2"><label class="small">Dish<select data-mxi="simDish">${dishes.map(d=>`<option value="${esc(d.id)}" ${d.id===m.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
-   <label class="small">New price <b id="mxSimP">${money(np)}</b><input type="range" data-mxi="simP" min="${lo}" max="${hi}" step="0.05" value="${np}" aria-label="New price"></label></div>
+   <label class="small">New price <b id="mxSimP">${money(np)}</b><input type="range" data-mxi="simP" min="${lo}" max="${hi}" step="0.01" value="${np}" aria-label="New price"></label></div>
    <div id="mxSimOut">${simOut(m,np)}</div></div>`}
 function simCalc(m,np){const p=num(m.priceC)/100,c=plateCost(m),R=typeof menuProfit==='function'?menuProfit(UI.day).find(x=>x.m.id===m.id):null,q=R?.q||0,mo=p-c,mn=np-c;
   return {p,c,q,mo,mn,fco:p?c/p*100:null,fcn:np?c/np*100:null,wkOld:mo*q,wkNew:mn*q,keep:mn>0&&mo>0?mo/mn:null,at30:c/0.30}}
@@ -2028,7 +2028,7 @@ function simOut(m,np){const k=simCalc(m,np);let vol='';
   else if(k.keep!=null&&np<k.p-0.001)vol=`At ${money(np)} you would need <b>${((k.keep-1)*100).toFixed(0)}% more</b> sales to make the same profit as today.`;
   else if(k.mn<=0)vol=`At ${money(np)} this dish loses money on every plate.`;
   return `<div class="figs" style="margin-top:10px"><div class="fig"><span class="small mute">Plate cost</span><b>${money(k.c)}</b></div><div class="fig"><span class="small mute">Margin per plate</span><b>${money(k.mn)}</b><span class="small mute">now ${money(k.mo)}</span></div><div class="fig key"><span class="small mute">Food cost</span><b class="${k.fcn>35?'bad':''}">${k.fcn==null?'–':k.fcn.toFixed(1)+'%'}</b><span class="small mute">now ${k.fco==null?'–':k.fco.toFixed(1)+'%'}</span></div><div class="fig"><span class="small mute">Profit a week</span><b>${k.q?money(k.wkNew):'–'}</b><span class="small mute">${k.q?`now ${money(k.wkOld)}, ${fmt(k.q)} sold in 7 days`:'no sales in the last 7 days'}</span></div></div>
-   ${vol?`<p>${vol}</p>`:''}<p class="small mute">For a 30% food cost, the price would be ${money(k.at30)}.</p>
+   ${vol?`<p>${vol}</p>`:''}${k.fcn>30?`<p class="small mute">To bring food cost down to 30%, the price would be ${money(k.at30)}.</p>`:''}
    <div class="row"><button data-mx="simUse" data-id="${esc(m.id)}" data-p="${np}" ${Math.abs(np-k.p)<0.005?'disabled':''}>Use ${money(np)} as the menu price</button></div>`}
 
 /* weekly money letter */
