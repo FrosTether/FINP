@@ -460,6 +460,7 @@ function adaptInvoice(text){const lines=String(text||'').replace(/\r/g,'').repla
     if(INV_SKIP.test(ln)&&!UNIT_RE.test(ln))continue;
     if(/^\$?\d+[.,]\d{2}$/.test(ln)||/^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(ln))continue;
     let s=ln,qty=null,unit='';
+    const pm=((s.match(/(?:\s+\$?-?\d{1,6}[.,]\d{2}){1,3}\s*$/)||[''])[0]).trim().split(/\s+/).filter(Boolean).map(x=>num(x.replace('$','').replace(',','.')));
     s=s.replace(/(\s+\$?-?\d{1,6}[.,]\d{2}){1,3}\s*$/,'');
     const lead=s.match(new RegExp(`^(\\d+(?:\\.\\d+)?)\\s*(${UNIT})(?=\\s)`,'i'));
     if(lead){qty=num(lead[1]);unit=normUnit(lead[2]);s=s.slice(lead[0].length)}
@@ -467,7 +468,8 @@ function adaptInvoice(text){const lines=String(text||'').replace(/\r/g,'').repla
     else s=s.replace(UNIT_RE,(full,lead2,n,u)=>{if(qty==null){qty=num(n);unit=normUnit(u)}return lead2});
     if(qty==null)continue;
     const name=s.replace(/^[-–—:.,#\s]+|[-–—:.,\s]+$/g,'').replace(/^\d{3,}\s+/,'').trim();if(name.length<2||!/[a-z]/i.test(name))continue;
-    out.lines.push({name,qty,unit,raw:ln})}
+    const price=pm.length>=2?pm[0]:pm.length===1&&qty>0?Math.round(pm[0]/qty*10000)/10000:null;
+    out.lines.push({name,qty,unit,raw:ln,price:price>0?price:null})}
   return out}
 function readInvoiceText(text,file){const A=adaptInvoice(text);if(!A.lines.length)return toast(file?'No delivery lines found in that file':'No delivery lines found. Each line needs an amount, like "4 cs Chicken thigh"');
   const rows=A.lines.map(l=>{const m=matchItem(l.name,'invoice');const it=m.id&&m.id!=='-'?item(m.id):null;return{...l,pick:m.id,how:m.how,units:it?invUnits(l,it):l.qty}});
@@ -481,6 +483,7 @@ function commitInvoice(){const V=UI.inv;if(!V)return;const D=dayRec(UI.day);if(D
   if(use.some(r=>!(num(r.units)>0)))return toast('Each line needs units above zero');
   if(V.keep)remember('invoice',V.rows);const now=new Date().toISOString();
   for(const r of use)D.received.push({item:r.pick,qty:num(r.units),t:now,ref:ext});
+  applyInvoiceCosts(V);
   S.ledger[key]={t:now,day:UI.day,what:'invoice '+ext};log(`Logged delivery${V.vendor?' from '+V.vendor:''}${V.invoiceNo?' (invoice '+V.invoiceNo+')':''}: ${use.length} lines`);
   UI.inv=null;render();toast(`Added ${use.length} delivery lines`)}
 
@@ -666,7 +669,7 @@ function signupView(){const mr=(a,b,c='')=>`<div class="mr"><span>${a}</span><b>
    <div class="row" style="margin-top:14px"><a class="btn pri" href="#trial">Start your free trial</a><a class="btn" href="#features">See what it does</a>${installBits()}</div>
    <div class="bens">${ben.map(([a,b])=>`<div><h3>${a}</h3><p class="small mute">${b}</p></div>`).join('')}</div></div>
    <h2 id="features">What CookAIe does</h2><p class="small mute">Example screens.</p><div class="feats">${feats.join('')}</div>
-   ${pricingSection()}${faqSection()}<div class="panel" id="trial" style="margin-top:22px;max-width:560px"><h2 style="margin-top:0">Start your free ${TRIAL_DAYS}-day trial</h2><p class="small mute">No card is needed, and nothing is charged.</p><div style="display:grid;gap:10px">
+   ${standoutSection()}${pricingSection()}${faqSection()}<div class="panel" id="trial" style="margin-top:22px;max-width:560px"><h2 style="margin-top:0">Start your free ${TRIAL_DAYS}-day trial</h2><p class="small mute">No card is needed, and nothing is charged.</p><div style="display:grid;gap:10px">
     <label class="small" style="display:grid;gap:4px">Plan<select id="suPlan">${PLANS.map(p=>`<option value="${p.k}" ${(UI.plan||'crew')===p.k?'selected':''}>${p.name}: ${p.priceTxt}</option>`).join('')}</select></label>
     <label class="small" style="display:grid;gap:4px">Restaurant name<input id="suStore" autocomplete="organization" value="${esc(S.store||'')}"></label>
     <label class="small" style="display:grid;gap:4px">Your name<input id="suOwner" autocomplete="name"></label>
@@ -687,8 +690,8 @@ if(hosted()&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.
 
 /* ---------- plans (no payment is taken yet; the paid plans start with the free trial) ---------- */
 const PLANS=[
- {k:'free',name:'Free',price:0,priceTxt:'$0',per:'forever',users:1,blurb:'Counts and kitchen math for one manager.',feats:['1 user','Count sheet and photo counts','Items, recipes and cost per plate','Food cost and a suggested order, with or without par','Waste and unaccounted-stock flags','Excel and CSV import and export','Works offline'],no:['register','kitchen','prep'],ai:false,agent:false},
- {k:'crew',name:'Crew',price:29,priceTxt:'$29/mo',per:'per location',users:5,blurb:'Everything a small crew needs to run the line.',head:'Everything in Free, plus:',feats:['Up to 5 users','Register with voice ordering','Kitchen screen with ticket timers','Prep board with spoken call-outs','Menu and invoice import from photos, PDFs and text','Cookie AI: ask questions, read photos, suggest recipes, explain orders and flags'],no:[],ai:true,agent:false,pop:true},
+ {k:'free',name:'Free',price:0,priceTxt:'$0',per:'forever',users:1,blurb:'Counts and kitchen math for one manager.',feats:['1 user','Count sheet and photo counts','Items, recipes and cost per plate','Food cost and a suggested order, with or without par','60-second close: food cost, waste and tomorrow\'s order','Vendor price-change alerts and menu profit ranking','Waste and unaccounted-stock flags','Excel and CSV import and export','Works offline'],no:['register','kitchen','prep'],ai:false,agent:false},
+ {k:'crew',name:'Crew',price:29,priceTxt:'$29/mo',per:'per location',users:5,blurb:'Everything a small crew needs to run the line.',head:'Everything in Free, plus:',feats:['Up to 5 users','Square connection: keep Square for the register, bring in its menu and sales','Register with voice ordering','Kitchen screen with hands-free mode','Prep board with spoken call-outs','Menu and invoice import from photos, PDFs and text','Cookie AI: ask questions, count photos, suggest recipes, explain orders and flags'],no:[],ai:true,agent:false,pop:true},
  {k:'kitchen',name:'Kitchen',price:59,priceTxt:'$59/mo',per:'per location',users:Infinity,blurb:'Cookie agent does the busywork. You approve each step.',head:'Everything in Crew, plus:',feats:['Cookie agent: drafts your vendor order, sets up recipes, tunes pars and checks your close','Unlimited users and screens','Saved vendor orders you can send as a file'],soon:['Vendor plugins','Weekly AI reports'],no:[],ai:true,agent:true},
  {k:'group',name:'Group',price:49,priceTxt:'$49/mo',per:'per location, 3 or more stores',users:Infinity,blurb:'Kitchen for owners with several stores.',head:'Everything in Kitchen, plus:',feats:['Lower price per store from 3 locations','One bill for all your stores','Cookie agent in every store'],no:[],ai:true,agent:true}];
 const subLive=()=>['active','trialing','past_due'].includes(S.account?.subStatus);
@@ -723,6 +726,9 @@ const FAQ=[
  ['How much does it cost?','The Free plan is $0. Crew is $29 a month per location, Kitchen is $59, and Group is $49 per location for 3 or more stores. Every paid plan starts with a free 7-day trial, and you can cancel any time.']];
 function faqSection(){return `<h2 id="faq" style="margin-top:28px">Questions owners ask</h2><div class="faq">${FAQ.map(([q,a])=>`<details><summary>${q}</summary><p class="small mute">${a}</p></details>`).join('')}</div>`}
 
+const STANDOUT=[['Works with Square','Keep Square, even Square Free, for the register. CookAIe brings in its menu and sales.'],['60-second close','Food cost, waste and tomorrow\'s order on one screen before you lock up.'],['Price-change alerts','See when a vendor raises a price on an invoice, and which dish margins it hits.'],['Menu profit ranking','Your stars and your problem dishes by real profit, not just sales.'],['Hands-free kitchen','Reads new tickets out loud. Say "bump 12" to move an order along.'],['Cookie agent','Drafts the vendor order, sets up recipes and tunes pars. You approve every step.']];
+function standoutSection(){return `<h2 style="margin-top:28px">What makes CookAIe different</h2><div class="bens">${STANDOUT.map(([a,b])=>`<div><h3>${a}</h3><p class="small mute">${b}</p></div>`).join('')}</div>`}
+
 function doSignup(){const store=$('suStore').value.trim(),owner=$('suOwner').value.trim(),email=$('suEmail').value.trim().toLowerCase();
   if(!store||!owner)return toast('Type your restaurant name and your name');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return toast('Type a valid email');
   const plan=PLANS.some(p=>p.k===$('suPlan')?.value)?$('suPlan').value:'crew';
@@ -749,12 +755,12 @@ async function claudeJson(prompt,schema,image){const content=[];if(image)content
   const t=await claudeCall({messages:[{role:'user',content}],output_config:{format:{type:'json_schema',schema}}});const last=t[t.length-1];if(!last)throw new Error('Claude sent no answer');return JSON.parse(last)}
 function photoB64(f){return new Promise((res,rej)=>{const url=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.82).split(',')[1])};im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Could not open that photo'))};im.src=url})}
 const MENU_SCHEMA={type:'object',additionalProperties:false,required:['dishes'],properties:{dishes:{type:'array',items:{type:'object',additionalProperties:false,required:['name','price','category'],properties:{name:{type:'string'},price:{type:['number','null']},category:{type:'string'}}}}}};
-const INV_SCHEMA={type:'object',additionalProperties:false,required:['vendor','invoice_number','lines'],properties:{vendor:{type:['string','null']},invoice_number:{type:['string','null']},lines:{type:'array',items:{type:'object',additionalProperties:false,required:['name','qty','unit'],properties:{name:{type:'string'},qty:{type:'number'},unit:{type:'string'}}}}}};
+const INV_SCHEMA={type:'object',additionalProperties:false,required:['vendor','invoice_number','lines'],properties:{vendor:{type:['string','null']},invoice_number:{type:['string','null']},lines:{type:'array',items:{type:'object',additionalProperties:false,required:['name','qty','unit','unit_price'],properties:{name:{type:'string'},qty:{type:'number'},unit:{type:'string'},unit_price:{type:['number','null']}}}}}};
 async function aiMenuPhoto(f){const img=await photoB64(f);const r=await claudeJson('This is a photo of a restaurant menu. List every dish with its price as printed and the menu section it sits under (empty string if none). Use null for a price you cannot read. Skip descriptions, add-ons without their own price, and anything that is not a dish.',MENU_SCHEMA,img);
   const rows=(r.dishes||[]).filter(d=>d.name&&d.name.trim()).slice(0,200).map(d=>{const name=d.name.trim().slice(0,60),ex=S.menu.find(m=>normName(m.name)===normName(name));return{name,priceC:d.price==null?0:cents(d.price),category:(d.category||'').trim().slice(0,40),desc:d.price==null?'Price not readable':'',use:d.price!=null,exists:ex?ex.id:null}});
   if(!rows.length)throw new Error('No dishes found in that photo');UI.mi={file:f.name||'photo',rows,ocr:true,ai:true};UI.tab='menu'}
-async function aiInvoicePhoto(f){const img=await photoB64(f);const r=await claudeJson('This is a photo of a food delivery invoice or receipt for a restaurant. List each product line with the quantity delivered and its unit as written (cs, lb, ea, gal, bag, box and so on; empty string if none). Skip totals, taxes, fees, deposits and payment lines. Give the vendor name and invoice number if printed, otherwise null.',INV_SCHEMA,img);
-  const lines=(r.lines||[]).filter(l=>l.name&&l.qty>0).slice(0,80).map(l=>({name:l.name.trim().slice(0,80),qty:num(l.qty),unit:normUnit(l.unit||''),raw:''}));if(!lines.length)throw new Error('No delivery lines found in that photo');
+async function aiInvoicePhoto(f){const img=await photoB64(f);const r=await claudeJson('This is a photo of a food delivery invoice or receipt for a restaurant. List each product line with the quantity delivered and its unit as written (cs, lb, ea, gal, bag, box and so on; empty string if none). Give the price per unit as printed, or null if none. Skip totals, taxes, fees, deposits and payment lines. Give the vendor name and invoice number if printed, otherwise null.',INV_SCHEMA,img);
+  const lines=(r.lines||[]).filter(l=>l.name&&l.qty>0).slice(0,80).map(l=>({name:l.name.trim().slice(0,80),qty:num(l.qty),unit:normUnit(l.unit||''),raw:'',price:num(l.unit_price)>0?num(l.unit_price):null}));if(!lines.length)throw new Error('No delivery lines found in that photo');
   const rows=lines.map(l=>{const m=matchItem(l.name,'invoice');const it=m.id&&m.id!=='-'?item(m.id):null;return{...l,pick:m.id,how:m.how,units:it?invUnits(l,it):l.qty}});
   UI.inv={vendor:(r.vendor||'').slice(0,80),invoiceNo:(r.invoice_number||'').slice(0,40),autoId:'photo-'+fnv(JSON.stringify(lines)),file:f.name||'photo',rows,keep:true,ocr:true};UI.tab='day'}
 function storeSnapshot(){const d=UI.day,R=report(d),sold=soldMap(d);
@@ -906,6 +912,63 @@ async function sqSales(){SQ.busy=true;render();try{const since=S.sqLast||new Dat
   UI.sr={file:`Square sales, ${fresh.length} order${fresh.length>1?'s':''}`,ref:'',content,byDay,rows,bad:0,undated:0,replace:false,both:false,keep:true,square:{ids:fresh.map(o=>o.id),end:j.end}};UI.tab='data'}catch(e){toast(e.message)}SQ.busy=false;render()}
 if(hosted()){const q=new URLSearchParams(globalThis.location?.search||'');const s=q.get('square');if(s){history.replaceState(null,'',globalThis.location.pathname);setTimeout(()=>{UI.tab='data';toast({connected:'Square is connected. Import your menu, then your sales.',cancel:'Square was not connected.',expired:'That Square sign-in timed out. Try Connect Square again.',error:'Square could not finish connecting. Try again.'}[s]||'Back from Square.');sqRefresh()},300)}else setTimeout(sqRefresh,700)}
 
+/* ---------- standout features: price-change alerts, menu profit, 60-second close, hands-free kitchen, Cookie photo help ---------- */
+// price per counting unit from an invoice line: line total / units added
+function invNewCost(r){const units=num(r.units);if(!(r.price>0)||!(units>0))return null;return Math.round(r.price*num(r.qty)/units*10000)/10000}
+function priceChanges(V){const out=[];for(const r of V.rows){if(!r.pick||r.pick==='-')continue;const it=item(r.pick),nc=invNewCost(r);if(!it||nc==null)continue;const old=num(it.cost);
+    const changed=!old||Math.abs(nc-old)>=0.01&&Math.abs(nc-old)/old>=0.03;if(!changed)continue;
+    const dishes=S.menu.filter(m=>m.recipe.some(x=>x.item===it.id)&&num(m.priceC)).map(m=>{const per=m.recipe.filter(x=>x.item===it.id).reduce((a,x)=>a+num(x.qty),0),pc=plateCost(m),pc2=pc+per*(nc-old),p=m.priceC/100;return{m,before:Math.round((p-pc)/p*1000)/10,after:Math.round((p-pc2)/p*1000)/10}});
+    out.push({r,it,old,nc,pct:old?Math.round((nc-old)/old*100):null,dishes})}return out}
+function priceChangeView(V){const P=priceChanges(V);if(!P.length)return'';
+  return `<div class="note" style="margin-top:10px;color:var(--ink)"><b>${P.filter(p=>p.old).length?'Price changes on this invoice':'New prices from this invoice'}</b><ul style="margin:6px 0">${P.map(p=>{const i=V.rows.indexOf(p.r);return `<li><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" data-invcost="${i}" ${p.r.setCost!==false?'checked':''} style="min-height:0"><span><b>${esc(p.it.name)}</b>: ${p.old?`${money(p.old)} → ${money(p.nc)} per ${esc(p.it.unit||'unit')} (${p.pct>0?'+':''}${p.pct}%)`:`${money(p.nc)} per ${esc(p.it.unit||'unit')}`}${p.dishes.length&&p.old?`<br><span class="small mute">${p.dishes.slice(0,4).map(d=>`${esc(d.m.name)} margin ${d.before}% → ${d.after}%`).join(' · ')}</span>`:''}</span></label></li>`}).join('')}</ul><span class="small mute">Ticked prices update the item's cost when you add the delivery.</span></div>`}
+function applyInvoiceCosts(V){let n=0;for(const p of priceChanges(V)){if(p.r.setCost===false)continue;S.priceLog=S.priceLog||[];S.priceLog.push({item:p.it.id,old:p.old,new:p.nc,day:UI.day,vendor:V.vendor||''});if(S.priceLog.length>300)S.priceLog.shift();p.it.cost=p.nc;n++}if(n)log(`Updated ${n} item cost${n>1?'s':''} from ${V.vendor||'an invoice'}`);return n}
+
+// menu profit ranking over the last 7 days
+function menuProfit(d){const days=recentDays(d),sold={};for(const k of days){const s=soldMap(k,true);for(const[id,q]of Object.entries(s))sold[id]=(sold[id]||0)+num(q)}
+  return S.menu.filter(m=>num(m.priceC)).map(m=>{const p=m.priceC/100,pc=plateCost(m),q=sold[m.id]||0,hasRec=m.recipe.length>0;return{m,q,p,pc,margin:hasRec?(p-pc)/p*100:null,profit:hasRec?(p-pc)*q:null,revenue:p*q,hasRec}}).sort((a,b)=>(b.profit??-1)-(a.profit??-1)||b.revenue-a.revenue)}
+function profitPanel(){const R=menuProfit(UI.day);if(!R.length)return'';const ranked=R.filter(x=>x.hasRec&&x.q>0),top=ranked.slice(0,3).map(x=>x.m.id);
+  const low=ranked.filter(x=>x.margin<60||x.q<=Math.max(1,(ranked.reduce((a,b)=>a+b.q,0)/ranked.length)*0.25)).slice(-3).map(x=>x.m.id);
+  return `<h2>Menu profit, last 7 days</h2><div class="scroll"><table class="stack"><thead><tr><th>Dish</th><th class="n">Sold</th><th class="n">Margin</th><th class="n">Profit</th><th></th></tr></thead><tbody>${R.map(x=>`<tr><td><b>${esc(x.m.name)}</b></td><td class="n">${fmt(x.q)}</td><td class="n">${x.margin==null?'–':Math.round(x.margin)+'%'}</td><td class="n">${x.profit==null?'<span class="small mute">add a recipe</span>':money(x.profit)}</td><td>${top.includes(x.m.id)?'<span class="pill ok">Star</span>':low.includes(x.m.id)&&!top.includes(x.m.id)?'<span class="pill un">Check price or recipe</span>':''}</td></tr>`).join('')}</tbody></table></div><p class="small mute">Profit = (price − plate cost) × dishes sold. Stars earn the most. "Check" means a thin margin or few sales.</p>`}
+
+// the 60-second close
+function closeSummary(d){const D=S.days[d]||{counts:{}},R=report(d),left=S.items.filter(i=>D.counts?.[i.id]==null),un=S.items.filter(i=>D.counts?.[i.id]?.unsure);
+  const order=S.items.map(it=>({it,o:orderFor(it,d)})).filter(x=>x.o&&x.o.cases>0),orderCost=order.reduce((a,x)=>a+x.o.cost,0),flag=kitchenFlags(d)[0];
+  return{D,R,left,un,order,orderCost,flag}}
+function closePanel(){const C=closeSummary(UI.day);if(C.D.closed)return'';
+  if(!UI.closeOpen)return `<div class="row" style="margin:6px 0 14px"><button class="pri" data-act="closeOpen">Close the night</button><span class="small mute">Food cost, waste and tomorrow's order on one screen.</span></div>`;
+  return `<div class="panel" style="margin:14px 0;border:2px solid var(--brand,#0a5cff)"><h2 style="margin-top:0">Tonight's close · ${esc(UI.day)}</h2>
+   <div class="figs"><div class="fig key"><span class="small mute">Food cost</span><b>${C.R.fc==null?'–':C.R.fc.toFixed(1)+'%'}</b></div><div class="fig"><span class="small mute">Sales</span><b>${money(C.R.sales)}</b></div><div class="fig"><span class="small mute">Waste</span><b>${money(C.R.waste)}</b></div><div class="fig"><span class="small mute">Unaccounted</span><b class="${C.R.unacc>0.005?'bad':''}">${money(C.R.unacc)}</b></div></div>
+   ${C.left.length?`<p><span class="pill un">Count first</span> ${C.left.length} item${C.left.length>1?'s are':' is'} not counted: ${C.left.slice(0,6).map(i=>esc(i.name)).join(', ')}${C.left.length>6?'…':''} <button data-tab="count">Count now</button></p>`:'<p><span class="pill ok">All counted</span></p>'}
+   ${C.un.length?`<p class="small">${C.un.length} marked for recount: ${C.un.map(i=>esc(i.name)).join(', ')}</p>`:''}
+   ${C.flag?`<p class="small"><span class="pill ${C.flag.kind==='waste'?'un':'bad'}">Watch</span> <b>${esc(C.flag.it.name)}</b>: ${esc(C.flag.text)}</p>`:''}
+   <h3>Tomorrow's order${C.order.length?` · about ${money(C.orderCost)}`:''}</h3>${C.order.length?`<ul class="small">${C.order.map(x=>`<li><b>${x.o.cases} cs</b> ${esc(x.it.name)}</li>`).join('')}</ul>`:'<p class="small mute">Nothing to order, or count first to see it.</p>'}
+   <div class="row"><button class="pri" data-act="close" ${C.left.length?'':''}>Close ${esc(UI.day)}</button>${C.order.length?'<button data-act="exOrder">Save order (.csv)</button>':''}<button data-act="closeOpen">Not yet</button></div></div>`}
+
+// hands-free kitchen: reads new tickets out loud and takes "bump 12" by voice
+const HF={on:false,seen:null,rec:null};
+function speak(t){try{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(t);u.rate=1;speechSynthesis.speak(u)}catch(e){}}
+function orderSpeech(o){return `New order ${o.no}. ${o.lines.map(l=>`${l.q} ${l.name}`).join(', ')}.`}
+function hfTick(){if(!HF.on)return;const D=dayRec(UI.day),open=(D.orders||[]).filter(o=>o.status!=='Done'&&o.status!=='Cancelled');if(!HF.seen){HF.seen=new Set(open.map(o=>o.no));return}
+  for(const o of open)if(!HF.seen.has(o.no)){HF.seen.add(o.no);speak(orderSpeech(o))}}
+const NUMW={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50};
+function hfCommand(text){const t=String(text||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ');const m=t.match(/\b(bump|ready|done|start|picked up)\b\s*(?:order\s*)?(?:number\s*)?([a-z0-9 ]+)/);if(!m)return null;
+  let n=parseInt(m[2]);if(isNaN(n)){n=0;for(const w of m[2].trim().split(/\s+/)){if(NUMW[w]==null)break;n+=NUMW[w]}if(!n)return null}return{verb:m[1],no:n}}
+function hfApply(cmd){const D=dayRec(UI.day),o=(D.orders||[]).find(x=>x.no===cmd.no&&x.status!=='Done'&&x.status!=='Cancelled');if(!o){speak(`No open order ${cmd.no}.`);return false}
+  o.status=cmd.verb==='start'?'Preparing':cmd.verb==='ready'?'Ready':cmd.verb==='bump'?({New:'Preparing',Preparing:'Ready',Ready:'Done'}[o.status]||'Done'):'Done';if(o.status==='Done'){o.doneAt=new Date().toISOString();log(`Order #${o.no} picked up, counted as a sale`)}speak(`Order ${o.no} ${o.status==='Done'?'picked up':o.status.toLowerCase()}.`);render();return true}
+function hfStart(){HF.on=true;HF.seen=null;hfTick();speak('Hands-free mode on. I will read new orders. Say bump and the order number to move it along.');
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){try{const r=new SR();r.continuous=true;r.interimResults=false;r.lang='en-US';r.onresult=e=>{const res=e.results[e.results.length-1];const c=hfCommand(res[0].transcript);if(c)hfApply(c)};r.onend=()=>{if(HF.on)try{r.start()}catch(e){}};r.start();HF.rec=r}catch(e){}}}
+function hfStop(){HF.on=false;try{HF.rec?.stop()}catch(e){}HF.rec=null;try{speechSynthesis.cancel()}catch(e){}}
+function hfBar(){return `<div class="row" style="margin:8px 0">${HF.on?`<span class="pill ok">Hands-free on</span><span class="small mute">Reading new orders aloud${HF.rec?'. Say "bump 12" to move order 12 along.':'. Voice commands need Chrome or Edge.'}</span><button data-act="hfOff">Turn off</button>`:`<button data-act="hfOn">Hands-free mode</button><span class="small mute">Reads new orders out loud and takes "bump 12" by voice.</span>`}</div>`}
+
+// Cookie photo-count help (Crew and up, with a Claude key)
+const COUNT_SCHEMA={type:'object',additionalProperties:false,required:['count','confidence','tip'],properties:{count:{type:'integer'},confidence:{type:'string',enum:['high','medium','low']},tip:{type:'string'}}};
+async function aiPhotoCount(){const it=item(UI.cur);if(!PH.img||!it)return;UI.aiBusy='count';PH.ai=null;render();
+  try{const img=PH.img.toDataURL('image/jpeg',0.85).split(',')[1];const r=await claudeJson(`Count how many "${it.name}" are visible in this photo of a restaurant shelf or prep area. ${it.caseSize>1?`They may be in cases of ${it.caseSize}. `:''}Count only clearly visible units. Give your confidence, and one short tip for a better photo if the count is uncertain (for example: shoot from above, spread them out, use more light), or an empty tip if it is clear.`,COUNT_SCHEMA,img);
+    PH.ai={item:it.id,count:Math.max(0,parseInt(r.count)||0),conf:r.confidence,tip:String(r.tip||'').slice(0,200)}}catch(e){toast(e.message)}UI.aiBusy=false;render()}
+function aiCountView(it){if(!PH.img||PH.item!==it.id||window.claude||!planHas('ai'))return'';if(!aiReady())return '<p class="small mute" style="margin-top:8px">Add your Claude key on the Import and export tab and Cookie can count this photo too.</p>';
+  const A=PH.ai&&PH.ai.item===it.id?PH.ai:null;
+  return `<div class="row" style="margin-top:8px"><button data-act="aiCount" ${UI.aiBusy?'disabled':''}>${UI.aiBusy==='count'?'Cookie is counting…':'Ask Cookie to count'}</button>${A?`<span>Cookie counts <b>${A.count}</b> <span class="pill ${A.conf==='high'?'ok':'un'}">${esc(A.conf)}</span></span><button class="pri" data-act="pick" data-v="${A.count}">Use ${A.count}</button>`:''}</div>${A&&A.tip?`<p class="small mute">Tip: ${esc(A.tip)}</p>`:''}`}
+
 /* ---------- review screens for imports ---------- */
 const HOW={saved:'<span class="pill ok">Saved match</span>',exact:'<span class="pill ok">Exact</span>',check:'<span class="pill un">Check this</span>',none:'<span class="pill bad">Not found</span>'};
 const dishOpts=sel=>`<option value="" ${sel===''?'selected':''}>Pick a dish</option><option value="-" ${sel==='-'?'selected':''}>Skip this line</option>`+S.menu.map(m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.name)}</option>`).join('');
@@ -935,6 +998,7 @@ function invoicePanel(dis){const V=UI.inv;
   if(!V)return `<details style="margin-top:10px"><summary class="small" style="cursor:pointer;font-weight:600">Paste a delivery invoice, or open a PDF</summary><textarea id="invText" style="margin-top:8px;min-height:110px" placeholder="Vendor: Example Foods&#10;Invoice 1042&#10;4 cs Burger buns&#10;10 lb Fries"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="invRead" ${dis}>Read invoice</button><button data-act="invFile" ${dis}>Open a PDF or text file</button>${OCR_OK||aiReady()?`<button data-act="invPhoto" ${dis}>Read a photo${aiReady()?' with Claude':''}</button>`:''}</div></details>`;
   return `<div class="panel" style="margin-top:10px"><h3>Check this delivery${V.vendor?' from '+esc(V.vendor):''}</h3><p class="small mute">${V.invoiceNo?'Invoice '+esc(V.invoiceNo):'No invoice number found.'}${V.file?' · '+esc(V.file):''}${V.ocr?' · read from a photo, so check every line':''}</p>
     <div class="scroll"><table class="stack"><thead><tr><th>On the invoice</th><th>Your item</th><th class="n">Units to add</th><th></th></tr></thead><tbody>${V.rows.map((r,i)=>{const it=item(r.pick);return `<tr><td>${esc(r.name)} <span class="small mute">${fmt(r.qty)} ${esc(r.unit)}</span></td><td><select data-inv="${i}" data-f="pick" aria-label="Item">${itemOpts(r.pick)}</select></td><td class="n"><input type="number" min="0" step="any" data-inv="${i}" data-f="units" value="${esc(r.units)}" aria-label="Units"> <span class="small mute">${esc(it?.unit||'')}</span></td><td>${HOW[r.how]||''}</td></tr>`}).join('')}</tbody></table></div>
+    ${priceChangeView(V)}
     <p class="small mute">Cases are turned into units using each item's case size. Change any number before adding.</p>
     <label class="row small"><input type="checkbox" id="invKeep" ${V.keep?'checked':''} style="min-height:0"> Remember these matches</label>
     <div class="row" style="margin-top:8px"><button class="pri" data-act="invGo" ${dis}>Add deliveries</button><button data-act="invCancel">Cancel</button></div></div>`}
@@ -997,7 +1061,7 @@ const TABS=[['home','Today'],['register','Register'],['kitchen','Kitchen'],['pre
 function render(){
   $('tabs').innerHTML=TABS.filter(([k])=>!S.account||planHas(k)).map(([k,l])=>`<button data-tab="${k}" class="${UI.tab===k?'on':''}">${l}</button>`).join('');
   $('day').value=UI.day;$('storeName').innerHTML=S.store?esc(S.store)+' · '+BRAND:BRAND;
-  if(S.account&&!planHas(UI.tab))UI.tab='home';const v=!S.account?signupView:({home,register,kitchen,prep,count,day,reports,items,menu,data}[UI.tab]||home);$('main').innerHTML=v();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge():'');$('tabs').style.display=S.account?'':'none';if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
+  if(S.account&&!planHas(UI.tab))UI.tab='home';const v=!S.account?signupView:({home,register,kitchen,prep,count,day,reports,items,menu,data}[UI.tab]||home);$('main').innerHTML=v();if(HF.on)hfTick();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge():'');$('tabs').style.display=S.account?'':'none';if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
 }
 function home(){
   if(!S.items.length)return `<div class="hero"><div><p class="kicker">CookAIe</p><h1>Your all-in-one AI food inventory system</h1><p class="mute" style="font-size:18px">Ring up orders by tap or voice, count stock on a count sheet or from photos, log deliveries and waste, and see live stock, food cost and what to order. Works with PAR or on its own. Everything you enter stays saved in this browser.</p>
@@ -1008,6 +1072,7 @@ function home(){
   return `<h1>${counted===S.items.length?(D?.closed?'Day closed':'All items counted'):`${S.items.length-counted} of ${S.items.length} items left to count`}</h1><p class="mute">${esc(UI.day)}${D?.closed?' · closed, counts locked':''}</p>
    <div class="figs"><div class="fig key"><span class="small mute">Food cost</span><b>${R.fc==null?'–':R.fc.toFixed(1)+'%'}</b></div><div class="fig"><span class="small mute">Cost of goods used</span><b>${money(R.cogs)}</b></div><div class="fig"><span class="small mute">Food sales</span><b>${money(R.sales)}</b></div><div class="fig"><span class="small mute">Waste</span><b>${money(R.waste)}</b></div><div class="fig"><span class="small mute">Unaccounted</span><b class="${R.unacc>0.005?'bad':''}">${money(R.unacc)}</b></div></div>
    ${R.fc==null?'<p class="small mute">Food cost needs sales for the day and a count from an earlier day.</p>':''}
+   ${closePanel()}
    ${askPanel()}
    ${agentPanel()}
    <div class="row" style="margin:14px 0"><button class="pri" data-tab="register">Open register</button><button data-tab="count">Count stock</button><button data-tab="day">Log deliveries, waste, sales</button><button data-tab="reports">See reports</button></div>
@@ -1033,6 +1098,7 @@ function count(){
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">${esc(it.name)}</h2><span class="small mute">${esc(it.area||'')} · counted in ${esc(it.unit||'each')}</span></div>
     <div class="stage">${PH.img&&PH.item===it.id?'<canvas id="cv" aria-label="Photo with count markers. Tap to add or remove a marker."></canvas>':'<div class="empty">Take or upload a photo of this item, shot from above on a plain surface if you can.</div>'}</div>
     <div class="row" style="margin-top:10px"><button class="pri" data-act="camera">Take photo</button><button data-act="upload">Upload photo</button>${PH.img&&PH.item===it.id?`<button data-act="recount">Auto-count again</button><button data-act="flip">Items are ${PH.dark?'darker':'lighter'} than background</button><button data-act="clearmarks">Clear marks</button>`:''}</div>
+    ${aiCountView(it)}
     ${PH.img&&PH.item===it.id?`<div class="row" style="margin-top:8px"><label for="minp" class="small mute">Ignore spots smaller than</label><input id="minp" type="range" min="0" max="80" step="5" value="${PH.minPct}" style="width:160px;min-height:auto"><span class="small mute">${PH.minPct}% of a typical item</span></div>`:''}
     <p class="note" style="margin-top:10px">Auto-count finds separate items that stand out from the background, best shot from above on a plain surface. It can miss items that touch or overlap and can count labels or shadows. Tap the photo to add a missed item, or tap a blue dot to remove a wrong one. The photo isn't saved.</p>
    </div><div>
@@ -1078,7 +1144,7 @@ function register(){
 }
 function kitchen(){
   const D=dayRec(UI.day),open=(D.orders||[]).filter(o=>o.status!=='Done'&&o.status!=='Cancelled'),lab={New:'Start',Preparing:'Mark ready',Ready:'Picked up'};
-  return `<h1>Kitchen: ${open.length} open order${open.length===1?'':'s'}</h1><p class="small mute">Orders from the register show here. Tap to move each one along.</p>
+  return `<h1>Kitchen: ${open.length} open order${open.length===1?'':'s'}</h1><p class="small mute">Orders from the register show here. Tap to move each one along.</p>${hfBar()}
    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px">${open.map(o=>{const mins=Math.floor((Date.now()-new Date(o.t))/60000);return `<div class="panel ${o.status==='Ready'?'soft':''}"><div class="row" style="justify-content:space-between"><h3 style="margin:0">#${o.no}</h3><span class="pill ${mins>=10?'bad':o.status==='Ready'?'ok':'no'}">${o.status==='Ready'?'Ready for pickup':esc(o.status)} · ${mins} min</span></div>${o.who||o.source?`<p class="small mute" style="margin:4px 0 0">${esc([o.who,o.source].filter(Boolean).join(' · '))}</p>`:''}<ul style="padding-left:18px;margin:10px 0">${o.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.name)}${l.mods?.length?`<div class="small mute">${esc(l.mods.join(', '))}</div>`:''}</li>`).join('')}</ul><div class="row"><button class="pri" data-act="bump" data-no="${o.no}" style="flex:1">${lab[o.status]}</button><button class="del" data-act="cancelOrder" data-no="${o.no}">Cancel</button></div></div>`}).join('')||'<p class="mute">No open orders.</p>'}</div>`;
 }
 
@@ -1107,6 +1173,7 @@ function reports(){
    <p class="small mute">Used = start + received − end. Expected = dishes sold × recipe amounts. Unaccounted = used − expected − waste.</p>
    <div class="grid2"><div><h2>Suggested order</h2><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">On hand</th><th class="n">Par</th><th class="n">Order</th><th class="n">Est. cost</th></tr></thead><tbody>${S.items.map(it=>{const o=orderFor(it,UI.day);return `<tr><td>${esc(it.name)}${o&&o.onHand<=num(it.reorder)?' <span class="pill bad">Low</span>':''}</td><td class="n">${o?fmt(o.onHand):'–'}</td><td class="n">${fmt(num(it.par))}</td><td class="n">${o?(o.cases?`<b>${o.cases}</b> case${o.cases>1?'s':''}`:'–'):'Count first'}</td><td class="n">${o&&o.cases?money(o.cost):''}</td></tr>`}).join('')}</tbody></table></div><div class="row" style="margin-top:8px"><label class="small mute" for="coverIn">Days of use to cover</label><input id="coverIn" type="number" min="0" step="0.5" value="${esc(S.cover??1)}"></div>${orderWhyPanel()}<p class="small mute">Order = par + average daily use × days to cover − on hand, rounded up to whole cases. With no par set, it covers just the days of use. On hand is today's count, or live stock if today isn't counted.</p></div>
    <div><h2>Cost per plate</h2>${S.menu.length?`<div class="scroll"><table class="stack"><thead><tr><th>Dish</th><th class="n">Plate cost</th><th class="n">Price</th><th class="n">Margin</th></tr></thead><tbody>${S.menu.map(m=>{const pc=plateCost(m);return `<tr><td>${esc(m.name)}</td><td class="n">${money(pc)}</td><td class="n">${moneyC(m.priceC)}</td><td class="n">${num(m.priceC)?Math.round((m.priceC/100-pc)/(m.priceC/100)*100)+'%':'–'}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="mute">Add dishes and recipes on the Menu tab.</p>'}</div></div>
+   ${profitPanel()}
    <div class="row" style="margin-top:18px"><button class="pri" data-act="exReport">Save report (.xlsx)</button><button data-act="exCountCsv">Save count (.csv)</button></div>`;
 }
 function items(){
@@ -1186,6 +1253,10 @@ document.addEventListener('click',async e=>{
   if(a==='refund'){const o=D.orders.find(x=>x.no===+d.no);if(o&&o.status==='Done'&&!o.refunded&&await ask(`Refund order #${o.no}?`,`${moneyC(o.totalC)} comes out of sales. Give the money back on your card reader. The food still counts as used.`)){o.refunded=true;o.refundedAt=new Date().toISOString();log(`Refunded order #${o.no}`);render()}return}
   if(a==='hideNote'){UI.note='';showBanner();return}
   if(a==='signup'){doSignup();return}
+  if(a==='closeOpen'){UI.closeOpen=!UI.closeOpen;render();return}
+  if(a==='hfOn'){hfStart();render();return}
+  if(a==='hfOff'){hfStop();render();return}
+  if(a==='aiCount'){if(!UI.aiBusy)aiPhotoCount();return}
   if(a==='sqConnect'){apiPost('/api/square/connect',{id:S.account.id}).then(j=>{if(j.url&&/^https:\/\/connect\.squareup(sandbox)?\.com\/oauth2\/authorize\?/.test(j.url))location.href=j.url;else toast('Square did not send a sign-in page.')}).catch(e=>toast(e.message));return}
   if(a==='sqMenu'){if(!SQ.busy)sqMenu();return}
   if(a==='sqSales'){if(!SQ.busy)sqSales();return}
@@ -1249,7 +1320,7 @@ document.addEventListener('click',async e=>{
   else if(a==='unsure')setCount(PH.img?PH.marks.length:(lineFor(item(UI.cur),UI.day).prev?.n??0),{unsure:true});
   else if(a==='addRecv'||a==='addWaste'){const p=a==='addRecv'?'r':'w',q=num($(p+'Q').value);if(!(q>0))return toast('Type an amount');const rec={item:$(p+'I').value,qty:q,t:new Date().toISOString()};if(p==='w')rec.why=$('wW').value;(p==='r'?D.received:D.waste).push(rec);log(`${p==='r'?'Received':'Waste'}: ${fmt(q)} ${item(rec.item).name}${rec.why?' ('+rec.why+')':''}`);render()}
   else if(a==='rm-received'||a==='rm-waste'){const arr=a==='rm-received'?D.received:D.waste;const x=arr.splice(+d.i,1)[0];if(x)log(`Removed ${a==='rm-received'?'delivery':'waste'} entry for ${item(x.item)?.name||'item'}`);render()}
-  else if(a==='close'){const left=S.items.filter(i=>!D.counts[i.id]).length,un=S.items.filter(i=>D.counts[i.id]?.unsure).length;if(await ask('Close '+UI.day+'?',`${left?left+' items are not counted. ':''}${un?un+' are marked for recount. ':''}Closing locks this day's counts.`)){D.closed=true;log('Closed '+UI.day);render()}}
+  else if(a==='close'){const left=S.items.filter(i=>!D.counts[i.id]).length,un=S.items.filter(i=>D.counts[i.id]?.unsure).length;if(await ask('Close '+UI.day+'?',`${left?left+' items are not counted. ':''}${un?un+' are marked for recount. ':''}Closing locks this day's counts.`)){D.closed=true;UI.closeOpen=false;log('Closed '+UI.day);render()}}
   else if(a==='reopen'){if(await ask('Reopen '+UI.day+'?','Counts can be changed again, and the reopening is logged.')){D.closed=false;log('Reopened '+UI.day);render()}}
   else if(a==='addItem'){const name=$('nName').value.trim();if(!name)return toast('Type an item name');if(S.items.some(i=>i.name.toLowerCase()===name.toLowerCase()))return toast('That item already exists');S.items.push({id:uid(name,S.items),name,unit:$('nUnit').value.trim()||'each',caseSize:num($('nCase').value)||1,cost:num($('nCost').value),par:num($('nPar').value),reorder:Math.round(num($('nPar').value)/2),area:$('nArea').value.trim()});log('Added item '+name);render()}
   else if(a==='delItem'){const it=item(d.id);if(await ask(`Delete ${it.name}?`,'Its counts stay in past days but it leaves the item list and recipes.')){S.items=S.items.filter(i=>i.id!==d.id);S.menu.forEach(m=>m.recipe=m.recipe.filter(r=>r.item!==d.id));log('Deleted item '+it.name);render()}}
@@ -1275,6 +1346,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k={typed
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(t.id==='day'){if(t.value){UI.day=t.value;PH.img=null;render()}return}
+  if(d.invcost!=null&&UI.inv?.rows?.[+d.invcost]){UI.inv.rows[+d.invcost].setCost=t.checked;return}
   if(t.id==='sqLoc'){if(t.value)sqCall('location',{locationId:t.value}).then(j=>{Object.assign(SQ,j);render()}).catch(e=>toast(e.message));return}
   if(d.rs!=null&&UI.rs?.[+d.rs]){UI.rs[+d.rs].use=t.checked;return}
   if(d.ag!=null&&UI.ag?.steps?.[+d.ag]){UI.ag.steps[+d.ag].use=t.checked;return}
