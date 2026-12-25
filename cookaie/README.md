@@ -18,3 +18,17 @@ The old Cook demo is still in `sites/cook`. To put it back, remove the cook.finu
 ## See sign-ups
 
 `npx wrangler d1 execute cookaie-db --remote --command "select store, owner, email, trial_end, status from signups order by created desc"`
+
+## Plans and billing (Stripe)
+Plans: Free; Crew $29/mo per location (up to 5 users); Kitchen $59/mo per location (unlimited); Group $49/mo per location for 3+ stores. Paid plans start with the 7-day free trial; the first Stripe charge waits until the trial ends.
+
+Card details are entered only on Stripe's hosted Checkout and Billing Portal pages. The Worker talks to Stripe with its secret key and keeps each store's plan in D1 from signed webhooks.
+
+Add these as **Secrets** (Cloudflare dashboard > Workers & Pages > cookaie > Settings > Variables and Secrets). Never commit them:
+- `STRIPE_SECRET_KEY` (start with the test key, `sk_test_...`)
+- `STRIPE_WEBHOOK_SECRET` (`whsec_...` from the webhook endpoint)
+- `STRIPE_PRICE_CREW`, `STRIPE_PRICE_KITCHEN`, `STRIPE_PRICE_GROUP` (`price_...` IDs of monthly recurring prices)
+
+Stripe webhook endpoint: `https://<your-domain>/api/stripe-webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Turn on the Customer Portal in Stripe (Settings > Billing > Customer portal).
+
+Until `STRIPE_SECRET_KEY` is set, the app works as before and nothing locks. Once it is set, a store whose trial has ended with no paid plan drops to the Free plan.

@@ -99,6 +99,7 @@ header{box-shadow:0 1px 0 var(--line),0 6px 18px rgba(10,92,255,.05)}
 #banner{max-width:1240px;margin:10px auto 0;padding:10px max(16px,3vw);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card)}#banner.err{background:var(--redbg);color:var(--red);font-weight:600}
 summary{min-height:44px;display:flex;align-items:center}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}.plan{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:6px}.plan.pop{border:2px solid var(--brand,#0a5cff)}.plan h3{margin:4px 0 0}.plan .price b{font-size:30px;font-weight:800}.plan ul{margin:4px 0 10px;padding-left:18px;flex:1}.plan li{margin:3px 0;font-size:14px}.plan .btn{text-align:center}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -625,8 +626,8 @@ const TRIAL_DAYS=7,APP='CookAIe';
 const trialLeft=()=>{const a=S.account;if(!a?.trialStart)return null;return Math.ceil((Date.parse(a.trialStart)+TRIAL_DAYS*864e5-Date.now())/864e5)};
 const trialEnd=()=>new Date(Date.parse(S.account.trialStart)+TRIAL_DAYS*864e5);
 async function sendSignup(){const a=S.account;if(!a||a.sent||a.err||window.claude||typeof fetch!=='function'||!/^https?:/.test(globalThis.location?.protocol||''))return;
-  try{const r=await fetch('/api/signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({store:a.store,owner:a.owner,email:a.email,trialStart:a.trialStart,device:S.storeId})});
-    const j=await r.json().catch(()=>({}));if(r.ok&&j.id){a.sent=true;a.id=j.id;if(j.trialStart)a.trialStart=j.trialStart;a.status=j.status||'trial';save();render()}else if(j.error){a.err=j.error;save()}}catch(e){}}
+  try{const r=await fetch('/api/signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({store:a.store,owner:a.owner,email:a.email,plan:a.plan||'crew',trialStart:a.trialStart,device:S.storeId})});
+    const j=await r.json().catch(()=>({}));if(r.ok&&(j.id||j.otherDevice)){a.sent=true;if(j.id)a.id=j.id;a.otherDevice=!!j.otherDevice;if(j.trialStart)a.trialStart=j.trialStart;if(j.plan)a.plan=j.plan;a.status=j.status||'trial';save();render();if(a.id)syncBilling()}else if(j.error){a.err=j.error;save()}}catch(e){}}
 const BRAND='Cook<span class="ai">AI</span>e';
 function featCard(title,desc,body){return `<div class="feat"><div class="mini" aria-hidden="true">${body}</div><h3>${title}</h3><p class="small mute">${desc}</p></div>`}
 function signupView(){const mr=(a,b,c='')=>`<div class="mr"><span>${a}</span><b>${b}</b>${c}</div>`;
@@ -645,7 +646,8 @@ function signupView(){const mr=(a,b,c='')=>`<div class="mr"><span>${a}</span><b>
    <div class="row" style="margin-top:14px"><a class="btn pri" href="#trial">Start your free trial</a><a class="btn" href="#features">See what it does</a>${installBits()}</div>
    <div class="bens">${ben.map(([a,b])=>`<div><h3>${a}</h3><p class="small mute">${b}</p></div>`).join('')}</div></div>
    <h2 id="features">What CookAIe does</h2><p class="small mute">Example screens.</p><div class="feats">${feats.join('')}</div>
-   <div class="panel" id="trial" style="margin-top:22px;max-width:560px"><h2 style="margin-top:0">Start your free ${TRIAL_DAYS}-day trial</h2><p class="small mute">No card is needed, and nothing is charged.</p><div style="display:grid;gap:10px">
+   ${pricingSection()}<div class="panel" id="trial" style="margin-top:22px;max-width:560px"><h2 style="margin-top:0">Start your free ${TRIAL_DAYS}-day trial</h2><p class="small mute">No card is needed, and nothing is charged.</p><div style="display:grid;gap:10px">
+    <label class="small" style="display:grid;gap:4px">Plan<select id="suPlan">${PLANS.map(p=>`<option value="${p.k}" ${UI.plan===p.k?'selected':''}>${p.name}: ${p.priceTxt}</option>`).join('')}</select></label>
     <label class="small" style="display:grid;gap:4px">Restaurant name<input id="suStore" autocomplete="organization" value="${esc(S.store||'')}"></label>
     <label class="small" style="display:grid;gap:4px">Your name<input id="suOwner" autocomplete="name"></label>
     <label class="small" style="display:grid;gap:4px">Email<input id="suEmail" type="email" autocomplete="email" inputmode="email"></label>
@@ -663,17 +665,46 @@ function installBits(){if(!hosted()||standalone())return'';
   return (INSTALL?'<button data-act="install">Install the app</button>':'')+'<a class="btn" href="/" download="CookAIe.html">Download the app file</a>'+(!INSTALL?`<p class="small mute" style="flex-basis:100%;margin:4px 0 0">${ios?'To install on iPhone or iPad: tap Share, then Add to Home Screen.':'To install: open your browser menu and choose Install app or Add to Home screen.'}</p>`:'')}
 if(hosted()&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
+/* ---------- plans (no payment is taken yet; the paid plans start with the free trial) ---------- */
+const PLANS=[
+ {k:'free',name:'Free',price:0,priceTxt:'$0',per:'forever',users:1,blurb:'Get started with counts and kitchen math.',feats:['1 user','Count sheet and photo counts','Kitchen math, food cost and ordering','Excel and CSV import'],no:['register','kitchen','prep'],ai:false},
+ {k:'crew',name:'Crew',price:29,priceTxt:'$29/mo',per:'per location',users:5,blurb:'Everything a small crew needs.',feats:['Up to 5 users','Register with voice','Kitchen screen and prep board','Excel, invoices and deliveries','Cookie AI'],no:[],ai:true,pop:true},
+ {k:'kitchen',name:'Kitchen',price:59,priceTxt:'$59/mo',per:'per location',users:Infinity,blurb:'For busy kitchens with a bigger team.',feats:['Unlimited users and screens','Everything in Crew','Vendor plugins','Weekly AI reports'],no:[],ai:true},
+ {k:'group',name:'Group',price:49,priceTxt:'$49/mo',per:'per location, 3 or more stores',users:Infinity,blurb:'For owners with several stores.',feats:['Everything in Kitchen','For 3 or more locations','Lower price per store'],no:[],ai:true}];
+const subLive=()=>['active','trialing','past_due'].includes(S.account?.subStatus);
+const trialLocked=()=>{const a=S.account;return !!(a&&a.billingReady&&!subLive()&&(a.plan||'crew')!=='free'&&trialLeft()!=null&&trialLeft()<=0)};
+const planOf=()=>trialLocked()?PLANS[0]:(PLANS.find(p=>p.k===(S.account?.plan||'crew'))||PLANS[1]);
+const planHas=f=>{const p=planOf();return f==='ai'?p.ai:!p.no.includes(f)};
+function pricingSection(){return `<h2 id="pricing" style="margin-top:28px">Plans</h2><p class="small mute">Every paid plan starts with a free ${TRIAL_DAYS}-day trial. No card is needed, and nothing is charged.</p>
+  <div class="plans">${PLANS.map(p=>`<div class="plan${p.pop?' pop':''}">${p.pop?'<span class="pill ok">Most popular</span>':''}<h3>${p.name}</h3><p class="price"><b>${p.price?'$'+p.price:'$0'}</b><span class="small mute">${p.price?'/mo '+p.per:' '+p.per}</span></p><p class="small mute">${p.blurb}</p><ul>${p.feats.map(f=>`<li>${f}</li>`).join('')}</ul><a class="btn${p.pop?' pri':''}" href="#trial" data-act="pickPlan" data-plan="${p.k}">${p.price?'Start free trial':'Start free'}</a></div>`).join('')}</div>`}
+function planPanel(){const a=S.account||{},cur=planOf(),chosen=PLANS.find(p=>p.k===(a.plan||'crew'))||PLANS[1],online=hosted()&&a.id&&a.billingReady;
+  const users=p=>p.users===Infinity?'Unlimited users.':`Up to ${p.users} user${p.users===1?'':'s'}.`;
+  let head,body;
+  if(subLive()){head=`Your plan: ${chosen.name}`;body=`<p class="small mute">${a.subStatus==='trialing'?'Your free trial is on. The first charge comes when it ends.':a.subStatus==='past_due'?'Your last payment did not go through. Update your card under Manage billing.':`${chosen.priceTxt} ${chosen.per}${a.qty>1?`, ${a.qty} locations`:''}.`} ${users(chosen)}</p><div class="row"><button class="pri" data-act="billPortal">Manage billing</button></div><p class="small mute" style="margin-top:6px">Change plans, update your card or cancel on Stripe's secure page.</p>`}
+  else{head=trialLocked()?`Your ${chosen.name} trial has ended`:`Your plan: ${cur.name}`;
+    body=`<p class="small mute">${trialLocked()?'You are on the Free plan for now. Pick a plan to get the register, kitchen screen, prep board and Cookie AI back.':cur.k==='free'?'The Free plan has counts and kitchen math.':`${cur.priceTxt} ${cur.per} after the free trial.${online?'':' No payment is taken yet.'}`} ${users(cur)}</p>`+
+    (online?`<div class="row">${PLANS.filter(p=>p.price).map(p=>`<button class="${p.k===chosen.k?'pri':''}" data-act="billCheckout" data-plan="${p.k}">Subscribe to ${p.name} (${p.priceTxt})</button>`).join('')}</div><p class="small mute" style="margin-top:6px">You pay on Stripe's secure page. ${trialLeft()>2?`Your first charge waits until your free trial ends.`:''} Group is for 3 or more locations, and you set the count there.</p>`:'')+
+    `<div class="row" style="margin-top:8px">${PLANS.filter(p=>p.k!==chosen.k).map(p=>`<button data-act="setPlan" data-plan="${p.k}">Switch to ${p.name}</button>`).join('')}</div>`+
+    (hosted()&&a.otherDevice?'<p class="small mute">This email was signed up on another device. Billing opens from that device.</p>':'')}
+  return `<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">${head}</h2>${body}</div>`}
+async function apiPost(path,body){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');return j}
+async function syncBilling(){const a=S.account;if(!a?.id||!hosted()||typeof fetch!=='function')return;
+  try{const j=await apiPost('/api/billing',{id:a.id});a.billingReady=!!j.billingReady;a.subStatus=j.subStatus||null;a.qty=j.quantity||null;if(j.plan&&(subLive()||!a.plan))a.plan=j.plan;if(j.trialStart)a.trialStart=j.trialStart;save();render()}catch(e){}}
+async function billGo(path,body){if(UI.billBusy)return;UI.billBusy=true;toast('Opening Stripe…');try{const j=await apiPost(path,{id:S.account.id,...body});if(j.url&&/^https:\/\/(checkout|billing)\.stripe\.com\//.test(j.url))location.href=j.url;else toast('Stripe did not send a page. Try again.')}catch(e){toast(e.message)}finally{UI.billBusy=false}}
+if(hosted()){const q=new URLSearchParams(globalThis.location?.search||'');const b=q.get('billing');if(b){history.replaceState(null,'',globalThis.location.pathname);setTimeout(()=>{toast(b==='done'?'Thanks! Your plan is set up. It can take a moment to show.':b==='cancel'?'No change was made to your plan.':'Back from billing.');syncBilling();if(b==='done')setTimeout(syncBilling,4000)},300)}else setTimeout(syncBilling,500)}
+
 function doSignup(){const store=$('suStore').value.trim(),owner=$('suOwner').value.trim(),email=$('suEmail').value.trim().toLowerCase();
   if(!store||!owner)return toast('Type your restaurant name and your name');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return toast('Type a valid email');
-  S.account={store,owner,email,trialStart:new Date().toISOString(),sent:false,status:'trial'};if(!S.store)S.store=store;log(`Started the free ${TRIAL_DAYS}-day trial for ${store}`);UI.tab='home';render();sendSignup()}
-function trialBadge(){const n=trialLeft();if(n==null)return'';return n>0?`<span class="pill ${n<=2?'un':'ok'}" title="Free trial">Free trial: ${n} day${n===1?'':'s'} left</span>`:`<span class="pill un">Trial ended ${trialEnd().toLocaleDateString([], {month:'short',day:'numeric'})}</span>`}
+  const plan=PLANS.some(p=>p.k===$('suPlan')?.value)?$('suPlan').value:'crew';
+  S.account={store,owner,email,plan,trialStart:new Date().toISOString(),sent:false,status:'trial'};if(!S.store)S.store=store;log(plan==='free'?`Started the Free plan for ${store}`:`Started the free ${TRIAL_DAYS}-day trial of the ${planOf().name} plan for ${store}`);UI.tab='home';render();sendSignup()}
+function trialBadge(){if(S.account&&subLive())return `<span class="pill ok" title="Your plan">${planOf().name} plan</span>`;if(trialLocked())return '<span class="pill un">Trial ended · Free plan</span>';if(S.account&&planOf().k==='free')return '<span class="pill ok" title="Your plan">Free plan</span>';const n=trialLeft();if(n==null)return'';return n>0?`<span class="pill ${n<=2?'un':'ok'}" title="Free trial">${planOf().name} trial: ${n} day${n===1?'':'s'} left</span>`:`<span class="pill un">Trial ended ${trialEnd().toLocaleDateString([], {month:'short',day:'numeric'})}</span>`}
 
 /* ---------- optional AI helper: each store brings its own Claude API key ---------- */
 // The key is kept only in this browser (its own storage entry, never in S, backups or exports) and is sent only to api.anthropic.com.
 // Everything else in the app works without it. Anything the AI reads goes to a review screen; nothing is saved until the manager confirms.
 const AI_KEY='cookaie.claudeKey',AI_MODEL='claude-opus-5-6';
 const aiKey=()=>{try{return localStorage.getItem(AI_KEY)||''}catch(e){return''}};
-const aiReady=()=>!!aiKey()&&typeof fetch==='function'&&!window.claude;
+const aiReady=()=>planHas('ai')&&!!aiKey()&&typeof fetch==='function'&&!window.claude;
 async function claudeCall(body){
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':aiKey(),'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify({model:AI_MODEL,max_tokens:16000,fallbacks:'default',...body,output_config:{effort:'medium',...(body.output_config||{})}})});
@@ -704,10 +735,11 @@ async function askCookAIe(q){UI.askBusy=true;UI.askA='';render();
   try{const t=await claudeCall({system:'You are CookAIe, the kitchen assistant inside a restaurant inventory app. Answer the manager\'s question using only the store data given. Say plainly when the data needed is missing, and say which count or entry would fill the gap. Keep answers short and practical: a direct answer first, then at most a few short lines. You cannot change anything in the app; when a change would help, tell the manager what to enter and where.',messages:[{role:'user',content:[{type:'text',text:storeSnapshot(),cache_control:{type:'ephemeral'}},{type:'text',text:'Question: '+q}]}]});
     UI.askA=t.join('\n').trim()||'No answer came back.'}catch(e){UI.askA='';toast(e.message)}UI.askBusy=false;render()}
 function askPanel(){if(!S.items.length&&!S.menu.length)return'';
+  if(!planHas('ai')&&!window.claude)return `<div class="panel soft" style="margin:14px 0"><h2 style="margin-top:0">Ask Cookie</h2><p class="small mute">Cookie AI comes with the Crew, Kitchen and Group plans. You can switch plans on the Import and export tab.</p><button data-tab="data">See plans</button></div>`;
   if(!aiReady())return `<div class="panel soft" style="margin:14px 0"><h2 style="margin-top:0">Ask CookAIe</h2><p class="small mute">${window.claude?'The AI helper works on the hosted app, not in this preview.':'Ask questions about your stock, orders and food cost in plain words. Add your own Claude API key on the Import and export tab to turn it on. Everything else works without it.'}</p>${window.claude?'':'<button data-tab="data">Add a Claude key</button>'}</div>`;
   return `<div class="panel" style="margin:14px 0"><h2 style="margin-top:0">Ask CookAIe</h2><div class="row"><input id="askQ" placeholder="What should I order for the weekend?" aria-label="Ask a question" style="flex:1;min-width:220px" value="${esc(UI.askQ||'')}"><button class="pri" data-act="askGo" ${UI.askBusy?'disabled':''}>${UI.askBusy?'Thinking…':'Ask'}</button></div>
     ${UI.askA?`<div class="note" style="margin-top:10px;white-space:pre-wrap;color:var(--ink)">${esc(UI.askA)}</div><p class="small mute" style="margin-top:6px">Answers come from your saved counts, sales and recipes. Check before you act on them.</p>`:''}</div>`}
-function aiSettingsPanel(){const k=aiKey();
+function aiSettingsPanel(){const k=aiKey();if(!planHas('ai')&&!window.claude)return '';
   return `<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">AI helper (optional)</h2><p class="small mute">Add your own Claude API key to read menu and invoice photos with Claude and to ask questions about your kitchen. Usage is billed to your Anthropic account. The key stays in this browser only. It is not in backups or exports and is sent only to Anthropic.</p>
     ${window.claude?'<p class="small mute">The AI helper works on the hosted app, not in this preview.</p>':k?`<p><span class="pill ok">Key saved</span> ending in ${esc(k.slice(-4))} · model Claude Opus 5.6</p><div class="row"><button class="del" data-act="aiRemove">Remove key</button></div>`:`<div class="row"><input id="aiKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-label="Claude API key" style="flex:1;min-width:220px"><button class="pri" data-act="aiSave">Save key</button></div><p class="small mute" style="margin-top:6px">Get a key in the Claude Console at platform.claude.com, under API keys. Claude Opus 5.6 needs your Anthropic organization to keep 30-day data retention.</p>`}</div>`}
 
@@ -800,9 +832,9 @@ function startVoice(){
 /* ---------- views ---------- */
 const TABS=[['home','Today'],['register','Register'],['kitchen','Kitchen'],['prep','Prep'],['count','Count'],['day','Day log'],['reports','Reports'],['items','Items'],['menu','Menu'],['data','Import and export']];
 function render(){
-  $('tabs').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" class="${UI.tab===k?'on':''}">${l}</button>`).join('');
+  $('tabs').innerHTML=TABS.filter(([k])=>!S.account||planHas(k)).map(([k,l])=>`<button data-tab="${k}" class="${UI.tab===k?'on':''}">${l}</button>`).join('');
   $('day').value=UI.day;$('storeName').innerHTML=S.store?esc(S.store)+' · '+BRAND:BRAND;
-  const v=!S.account?signupView:({home,register,kitchen,prep,count,day,reports,items,menu,data}[UI.tab]||home);$('main').innerHTML=v();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge():'');$('tabs').style.display=S.account?'':'none';if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
+  if(S.account&&!planHas(UI.tab))UI.tab='home';const v=!S.account?signupView:({home,register,kitchen,prep,count,day,reports,items,menu,data}[UI.tab]||home);$('main').innerHTML=v();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge():'');$('tabs').style.display=S.account?'':'none';if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
 }
 function home(){
   if(!S.items.length)return `<div class="hero"><div><p class="kicker">CookAIe</p><h1>Your all-in-one AI food inventory system</h1><p class="mute" style="font-size:18px">Ring up orders by tap or voice, count stock on a count sheet or from photos, log deliveries and waste, and see live stock, food cost and what to order. Works with PAR or on its own. Everything you enter stays saved in this browser.</p>
@@ -942,6 +974,7 @@ function data(){
      <p class="small mute" style="margin-top:8px">Restaurant365's count import takes item ID, item name and quantity with no header row. A PAR Data Central template needs a sample export from your store.</p>
      <h3 style="margin-top:18px">Backup</h3><div class="row"><button data-act="backup">Save backup (.json)</button><button data-act="restore">Restore backup</button><button class="del" data-act="wipe">Erase all data</button></div></div></div>
    ${hosted()&&!standalone()?`<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">Get the app</h2><p class="small mute">Install CookAIe on this tablet or phone so it opens like an app and works offline, or download the app file to keep a copy.</p><div class="row">${installBits()}</div></div>`:''}
+   ${planPanel()}
    ${aiSettingsPanel()}
    <p class="small mute" style="margin-top:18px">Photo reading uses Tesseract.js, open source under the Apache License 2.0. Its license is in vendor/tesseract/LICENSE.txt.</p>`;
 }
@@ -988,6 +1021,10 @@ document.addEventListener('click',async e=>{
   if(a==='refund'){const o=D.orders.find(x=>x.no===+d.no);if(o&&o.status==='Done'&&!o.refunded&&await ask(`Refund order #${o.no}?`,`${moneyC(o.totalC)} comes out of sales. Give the money back on your card reader. The food still counts as used.`)){o.refunded=true;o.refundedAt=new Date().toISOString();log(`Refunded order #${o.no}`);render()}return}
   if(a==='hideNote'){UI.note='';showBanner();return}
   if(a==='signup'){doSignup();return}
+  if(a==='billCheckout'){billGo('/api/checkout',{plan:d.plan,locations:d.plan==='group'?3:1});return}
+  if(a==='billPortal'){billGo('/api/portal',{});return}
+  if(a==='pickPlan'){UI.plan=d.plan;const sel=$('suPlan');if(sel)sel.value=d.plan;return}
+  if(a==='setPlan'){const p=PLANS.find(x=>x.k===d.plan);if(!p||!S.account)return;const was=planOf();if(was.k==='free'&&p.k!=='free'&&!S.account.paidTrial){S.account.trialStart=new Date().toISOString();S.account.paidTrial=true}if(subLive()&&p.k!==(S.account.plan||'crew'))return toast('Change a paid plan under Manage billing.');S.account.plan=p.k;log(`Switched to the ${p.name} plan`);if(hosted()&&S.account.id)apiPost('/api/plan',{id:S.account.id,plan:p.k}).catch(()=>{});if(!planHas(UI.tab))UI.tab='home';render();toast(p.k==='free'?'You are on the Free plan.':`You are on the ${p.name} plan. No payment is taken yet.`);return}
   if(a==='install'){if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render()})}return}
   if(a==='aiSave'){const v=($('aiKeyIn')?.value||'').trim();if(!/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(v))return toast('That does not look like a Claude API key. It starts with sk-ant-');try{localStorage.setItem(AI_KEY,v)}catch(e){return toast('This browser would not save the key')}log('Added a Claude API key on this device');render();toast('Key saved on this device');return}
   if(a==='aiRemove'){if(await ask('Remove the Claude key from this device?','The AI helper turns off here. Everything else keeps working.')){try{localStorage.removeItem(AI_KEY)}catch(e){}log('Removed the Claude API key from this device');UI.askA='';render()}return}
