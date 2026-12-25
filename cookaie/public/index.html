@@ -985,6 +985,57 @@ function priceHistoryPanel(){const L=(S.priceLog||[]).slice(-12).reverse();
   return `<h2>Recent price changes</h2>${L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">Was</th><th class="n">Now</th><th class="n">Change</th><th>From</th></tr></thead><tbody>${L.map(p=>{const it=item(p.item);const pct=p.old?Math.round((p.new-p.old)/p.old*100):null;return `<tr><td><b>${esc(it?.name||'Removed item')}</b></td><td class="n">${p.old?money(p.old):'–'}</td><td class="n">${money(p.new)}</td><td class="n ${pct>0?'bad':''}">${pct==null?'new':(pct>0?'+':'')+pct+'%'}</td><td class="small mute">${esc(p.vendor||'invoice')} · ${esc(p.day)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="mute">No price changes yet. When an invoice you add shows a new price, CookAIe flags it on the invoice and lists it here.</p>'}`}
 function suggestedPrice(x,target=0.3){return x.pc>0?Math.ceil(x.pc/target*4)/4:null}
 
+/* ---------- printing: receipts and kitchen tickets on 58mm / 80mm thermal printers ---------- */
+// Three ways out: the browser's print dialog (any printer set up on the device), or straight to a USB or
+// Bluetooth ESC/POS printer from Chrome or Edge. No extra software.
+const PR={dev:null,kind:null,ep:null,ch:null};
+const prS=()=>{S.print=S.print||{width:'80',conn:'browser',auto:'off',header:'',footer:'Thank you!'};return S.print};
+const prCols=()=>prS().width==='58'?32:48;
+const ascii=t=>String(t??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'');
+function prRow(l,r,w){l=ascii(l);r=ascii(r);const room=w-r.length-1;if(l.length>room)l=l.slice(0,Math.max(1,room));return l+' '.repeat(Math.max(1,w-l.length-r.length))+r}
+const prCenter=(t,w)=>{t=ascii(t).slice(0,w);return ' '.repeat(Math.floor((w-t.length)/2))+t};
+function ticketLines(o,kind){const w=prCols(),P=prS(),out=[],line='-'.repeat(w),when=new Date(o.t||Date.now());
+  const ts=when.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  if(kind==='kitchen'){out.push({big:true,t:`#${o.no}`});out.push({t:ts+(o.who||o.source?' - '+[o.who,o.source].filter(Boolean).join(' - '):'')});out.push({t:line});
+    for(const l of o.lines){out.push({big:true,t:`${l.q} x ${l.name}`});for(const m of l.mods||[])out.push({t:'   - '+m})}out.push({t:line});return out}
+  out.push({big:true,t:prCenter(S.store||'CookAIe',Math.floor(w/2))});if(P.header)for(const h of String(P.header).split('\n'))out.push({t:prCenter(h,w)});
+  out.push({t:prCenter(`Order #${o.no} - ${ts}`,w)});out.push({t:line});
+  let sub=0;for(const l of o.lines){const c=num(l.priceC)*num(l.q);sub+=c;out.push({t:prRow(`${l.q} x ${l.name}`,moneyC(c),w)});for(const m of l.mods||[])out.push({t:'   - '+ascii(m)})}
+  out.push({t:line});const tax=num(o.totalC)-sub;out.push({t:prRow('Subtotal',moneyC(sub),w)});if(tax>0)out.push({t:prRow('Tax',moneyC(tax),w)});out.push({big:true,t:prRow('TOTAL',moneyC(o.totalC||sub),Math.floor(w/2))});
+  if(o.refunded)out.push({t:prCenter('REFUNDED',w)});if(P.footer){out.push({t:''});for(const f of String(P.footer).split('\n'))out.push({t:prCenter(f,w)})}return out}
+function escpos(lines){const b=[0x1b,0x40];const enc=s=>{for(const ch of ascii(s))b.push(ch.charCodeAt(0))};
+  for(const l of lines){if(l.big)b.push(0x1d,0x21,0x11);enc(l.t);b.push(0x0a);if(l.big)b.push(0x1d,0x21,0x00)}
+  b.push(0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);return new Uint8Array(b)}
+function browserPrint(lines){const mm=prS().width==='58'?58:80,f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  const html=`<!doctype html><html><head><meta charset="utf-8"><style>@page{size:${mm}mm auto;margin:2mm}body{margin:0;font:${mm===58?11:12}px/1.25 ui-monospace,Menlo,Consolas,monospace;color:#000}pre{margin:0;white-space:pre-wrap}.b{font-size:1.6em;font-weight:700}</style></head><body><pre>${lines.map(l=>l.big?`<span class="b">${esc(l.t)}</span>`:esc(l.t)).join('\n')}</pre></body></html>`;
+  f.srcdoc=html;f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('Printing is blocked in this window.')}setTimeout(()=>f.remove(),60000)};document.body.appendChild(f)}
+async function usbConnect(){if(!navigator.usb)throw new Error('USB printing works in Chrome or Edge on a computer or Android.');const d=await navigator.usb.requestDevice({filters:[]});await usbOpen(d);prS().usb={v:d.vendorId,p:d.productId,name:d.productName||'USB printer'};save()}
+async function usbOpen(d){if(!d.opened)await d.open();if(d.configuration===null)await d.selectConfiguration(1);
+  for(const i of d.configuration.interfaces)for(const a of i.alternates){const ep=a.endpoints.find(e=>e.direction==='out'&&e.type==='bulk');if(ep){try{await d.claimInterface(i.interfaceNumber)}catch(e){}PR.dev=d;PR.kind='usb';PR.ep=ep.endpointNumber;return}}
+  throw new Error('That USB device is not a printer CookAIe can use.')}
+async function usbAgain(){if(PR.kind==='usb'&&PR.dev)return true;const s=prS().usb;if(!s||!navigator.usb)return false;const d=(await navigator.usb.getDevices()).find(x=>x.vendorId===s.v&&x.productId===s.p);if(!d)return false;await usbOpen(d);return true}
+const BT_SERVICES=['000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ff00-0000-1000-8000-00805f9b34fb'];
+async function btConnect(){if(!navigator.bluetooth)throw new Error('Bluetooth printing works in Chrome or Edge on Android, Windows, Mac or ChromeOS.');const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:BT_SERVICES});
+  const g=await d.gatt.connect();for(const sid of BT_SERVICES){let sv;try{sv=await g.getPrimaryService(sid)}catch(e){continue}for(const c of await sv.getCharacteristics())if(c.properties.writeWithoutResponse||c.properties.write){PR.dev=d;PR.kind='bt';PR.ch=c;prS().bt={name:d.name||'Bluetooth printer'};save();return}}
+  throw new Error('That Bluetooth device is not a printer CookAIe can use.')}
+async function sendBytes(bytes){if(PR.kind==='usb'){await PR.dev.transferOut(PR.ep,bytes);return}
+  if(PR.kind==='bt'){if(!PR.dev.gatt.connected)await PR.dev.gatt.connect();for(let i=0;i<bytes.length;i+=180){const part=bytes.slice(i,i+180);PR.ch.properties.writeWithoutResponse?await PR.ch.writeValueWithoutResponse(part):await PR.ch.writeValue(part)}return}throw new Error('No printer connected')}
+async function printLines(lines){const c=prS().conn;
+  if(c==='usb'||c==='bt'){try{if(c==='usb'&&!(await usbAgain()))throw new Error('Connect the USB printer on the Import and export tab.');if(c==='bt'&&PR.kind!=='bt')throw new Error('Connect the Bluetooth printer on the Import and export tab.');await sendBytes(escpos(lines));return true}catch(e){toast(e.message+' Using the print dialog instead.')}}
+  browserPrint(lines);return true}
+function printOrder(o,kind){if(!o)return;printLines(ticketLines(o,kind))}
+function autoPrint(o){const a=prS().auto;if(a==='off'||!o)return;printOrder(o,'kitchen');if(a==='both')setTimeout(()=>printOrder(o,'receipt'),900)}
+function printerPanel(){if(!planHas('register'))return'';const P=prS(),conn=PR.kind==='usb'?(P.usb?.name||'USB printer'):PR.kind==='bt'?(P.bt?.name||'Bluetooth printer'):null;
+  return `<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">Printer</h2><p class="small mute">Print customer receipts and kitchen tickets on a thermal printer, or any printer this device can use.</p>
+   <div class="row"><label class="small" style="display:grid;gap:4px">Paper<select id="prW"><option value="80" ${P.width!=='58'?'selected':''}>80 mm</option><option value="58" ${P.width==='58'?'selected':''}>58 mm</option></select></label>
+    <label class="small" style="display:grid;gap:4px">Print with<select id="prConn"><option value="browser" ${P.conn==='browser'?'selected':''}>The print dialog</option><option value="usb" ${P.conn==='usb'?'selected':''}>USB thermal printer</option><option value="bt" ${P.conn==='bt'?'selected':''}>Bluetooth thermal printer</option></select></label>
+    <label class="small" style="display:grid;gap:4px">When an order is sent<select id="prAuto"><option value="off" ${P.auto==='off'?'selected':''}>Don't print</option><option value="kitchen" ${P.auto==='kitchen'?'selected':''}>Print the kitchen ticket</option><option value="both" ${P.auto==='both'?'selected':''}>Print ticket and receipt</option></select></label></div>
+   ${P.conn==='usb'?`<div class="row" style="margin-top:8px"><button data-act="prUsb">${conn?'Reconnect':'Connect'} USB printer</button>${conn?`<span class="pill ok">${esc(conn)}</span>`:P.usb?`<span class="small mute">${esc(P.usb.name)} is set up. It reconnects when you print.</span>`:''}</div>`:''}
+   ${P.conn==='bt'?`<div class="row" style="margin-top:8px"><button data-act="prBt">${conn?'Reconnect':'Connect'} Bluetooth printer</button>${conn?`<span class="pill ok">${esc(conn)}</span>`:'<span class="small mute">Bluetooth printers need connecting each time the app opens.</span>'}</div>`:''}
+   <div class="row" style="margin-top:8px"><label class="small" style="display:grid;gap:4px;flex:1;min-width:200px">Receipt top line<input id="prHead" value="${esc(P.header||'')}" placeholder="Address or phone"></label><label class="small" style="display:grid;gap:4px;flex:1;min-width:200px">Receipt bottom line<input id="prFoot" value="${esc(P.footer||'')}" placeholder="Thank you!"></label></div>
+   <div class="row" style="margin-top:8px"><button data-act="prTest">Print a test receipt</button></div>
+   <p class="small mute" style="margin-top:6px">The print dialog works with any printer set up on this phone, tablet or computer. For tickets with no dialog, use a USB or Bluetooth ESC/POS printer in Chrome or Edge.</p></div>`}
+
 /* ---------- review screens for imports ---------- */
 const HOW={saved:'<span class="pill ok">Saved match</span>',exact:'<span class="pill ok">Exact</span>',check:'<span class="pill un">Check this</span>',none:'<span class="pill bad">Not found</span>'};
 const dishOpts=sel=>`<option value="" ${sel===''?'selected':''}>Pick a dish</option><option value="-" ${sel==='-'?'selected':''}>Skip this line</option>`+S.menu.map(m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.name)}</option>`).join('');
@@ -1019,7 +1070,7 @@ function invoicePanel(dis){const V=UI.inv;
     <label class="row small"><input type="checkbox" id="invKeep" ${V.keep?'checked':''} style="min-height:0"> Remember these matches</label>
     <div class="row" style="margin-top:8px"><button class="pri" data-act="invGo" ${dis}>Add deliveries</button><button data-act="invCancel">Cancel</button></div></div>`}
 function ordersList(D){const os=(D.orders||[]).slice().reverse();if(!os.length)return'<p class="small mute">No orders.</p>';
-  return `<div class="scroll"><table><tbody>${os.slice(0,30).map(o=>`<tr><td>#${o.no}${o.source?` <span class="small mute">${esc(o.source)}</span>`:''}</td><td class="small">${o.lines.map(l=>l.q+' '+esc(l.name)).join(', ')}</td><td class="n">${moneyC(o.totalC)}</td><td><span class="pill ${o.status==='Done'?(o.refunded?'un':'ok'):o.status==='Cancelled'?'no':'no'}">${o.refunded?'Refunded':o.status==='Done'?'Sale':esc(o.status)}</span></td><td class="n">${o.status==='Done'&&!o.refunded?`<button data-act="refund" data-no="${o.no}" ${D.closed?'disabled':''}>Refund</button>`:''}</td></tr>`).join('')}</tbody></table></div><p class="small mute">A refund takes the money out of sales. The food was still used, so stock and usage keep it.</p>`}
+  return `<div class="scroll"><table><tbody>${os.slice(0,30).map(o=>`<tr><td>#${o.no}${o.source?` <span class="small mute">${esc(o.source)}</span>`:''}</td><td class="small">${o.lines.map(l=>l.q+' '+esc(l.name)).join(', ')}</td><td class="n">${moneyC(o.totalC)}</td><td><span class="pill ${o.status==='Done'?(o.refunded?'un':'ok'):o.status==='Cancelled'?'no':'no'}">${o.refunded?'Refunded':o.status==='Done'?'Sale':esc(o.status)}</span></td><td class="n"><button data-act="printOrd" data-no="${o.no}" data-k="receipt">Receipt</button>${o.status==='Done'&&!o.refunded?`<button data-act="refund" data-no="${o.no}" ${D.closed?'disabled':''}>Refund</button>`:''}</td></tr>`).join('')}</tbody></table></div><p class="small mute">A refund takes the money out of sales. The food was still used, so stock and usage keep it.</p>`}
 function importsList(d,D){if(!(D.imports||[]).length)return'';return `<p class="small"><b>Imported sales reports:</b> ${D.imports.map((b,i)=>`${esc(b.file)} <button class="del" data-act="rmImport" data-d="${esc(d)}" data-i="${i}">Remove</button>`).join(' ')}</p>`}
 
 /* ---------- photo counting ---------- */
@@ -1161,7 +1212,7 @@ function register(){
 function kitchen(){
   const D=dayRec(UI.day),open=(D.orders||[]).filter(o=>o.status!=='Done'&&o.status!=='Cancelled'),lab={New:'Start',Preparing:'Mark ready',Ready:'Picked up'};
   return `<h1>Kitchen: ${open.length} open order${open.length===1?'':'s'}</h1><p class="small mute">Orders from the register show here. Tap to move each one along.</p>${hfBar()}
-   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px">${open.map(o=>{const mins=Math.floor((Date.now()-new Date(o.t))/60000);return `<div class="panel ${o.status==='Ready'?'soft':''}"><div class="row" style="justify-content:space-between"><h3 style="margin:0">#${o.no}</h3><span class="pill ${mins>=10?'bad':o.status==='Ready'?'ok':'no'}">${o.status==='Ready'?'Ready for pickup':esc(o.status)} · ${mins} min</span></div>${o.who||o.source?`<p class="small mute" style="margin:4px 0 0">${esc([o.who,o.source].filter(Boolean).join(' · '))}</p>`:''}<ul style="padding-left:18px;margin:10px 0">${o.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.name)}${l.mods?.length?`<div class="small mute">${esc(l.mods.join(', '))}</div>`:''}</li>`).join('')}</ul><div class="row"><button class="pri" data-act="bump" data-no="${o.no}" style="flex:1">${lab[o.status]}</button><button class="del" data-act="cancelOrder" data-no="${o.no}">Cancel</button></div></div>`}).join('')||'<p class="mute">No open orders.</p>'}</div>`;
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px">${open.map(o=>{const mins=Math.floor((Date.now()-new Date(o.t))/60000);return `<div class="panel ${o.status==='Ready'?'soft':''}"><div class="row" style="justify-content:space-between"><h3 style="margin:0">#${o.no}</h3><span class="pill ${mins>=10?'bad':o.status==='Ready'?'ok':'no'}">${o.status==='Ready'?'Ready for pickup':esc(o.status)} · ${mins} min</span></div>${o.who||o.source?`<p class="small mute" style="margin:4px 0 0">${esc([o.who,o.source].filter(Boolean).join(' · '))}</p>`:''}<ul style="padding-left:18px;margin:10px 0">${o.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.name)}${l.mods?.length?`<div class="small mute">${esc(l.mods.join(', '))}</div>`:''}</li>`).join('')}</ul><div class="row"><button class="pri" data-act="bump" data-no="${o.no}" style="flex:1">${lab[o.status]}</button><button data-act="printOrd" data-no="${o.no}" data-k="kitchen" aria-label="Print ticket">Print</button><button class="del" data-act="cancelOrder" data-no="${o.no}">Cancel</button></div></div>`}).join('')||'<p class="mute">No open orders.</p>'}</div>`;
 }
 
 function emptyItems(){return `<h1>No items yet</h1><p>Add your stock items first, by hand or from an Excel or CSV file.</p><div class="row"><button class="pri" data-act="import">Import Excel or CSV</button><button data-tab="items">Add items by hand</button></div>`}
@@ -1222,6 +1273,7 @@ function data(){
      <p class="small mute" style="margin-top:8px">Restaurant365's count import takes item ID, item name and quantity with no header row. A PAR Data Central template needs a sample export from your store.</p>
      <h3 style="margin-top:18px">Backup</h3><div class="row"><button data-act="backup">Save backup (.json)</button><button data-act="restore">Restore backup</button><button class="del" data-act="wipe">Erase all data</button></div></div></div>
    ${hosted()&&!standalone()?`<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">Get the app</h2><p class="small mute">Install CookAIe on this tablet or phone so it opens like an app and works offline, or download the app file to keep a copy.</p><div class="row">${installBits()}</div></div>`:''}
+   ${printerPanel()}
    ${squarePanel()}
    ${planPanel()}
    ${aiSettingsPanel()}
@@ -1264,12 +1316,16 @@ document.addEventListener('click',async e=>{
   if(a==='typedGo'){const v=$('typed').value;if(!v.trim())return;const r=parseOrder(v);r.got.forEach(g=>addToTicket(g.id,g.q));UI.heard=v;UI.miss=r.miss;render();return}
   if(a==='voice'){startVoice();return}
   if(a==='sendOrder'){if(!UI.ticket.length)return;if(D.closed)return toast('This day is closed. Reopen it first.');const dish=id=>S.menu.find(m=>m.id===id);const no=(D.orders.length?Math.max(...D.orders.map(o=>o.no)):0)+1;const lines=UI.ticket.map(l=>({id:l.id,name:dish(l.id)?.name||'',q:l.q,priceC:num(dish(l.id)?.priceC)}));const sub=lines.reduce((x,l)=>x+l.priceC*l.q,0);
-    D.orders.push({no,kind:'register',lines,totalC:sub+Math.round(sub*num(S.tax)/100),t:new Date().toISOString(),status:'New',who:(UI.who||'').trim()});log(`Order #${no}: ${lines.map(l=>l.q+' '+l.name).join(', ')}`);UI.ticket=[];UI.heard='';UI.who='';render();toast(`Order #${no} sent to the kitchen`);return}
+    D.orders.push({no,kind:'register',lines,totalC:sub+Math.round(sub*num(S.tax)/100),t:new Date().toISOString(),status:'New',who:(UI.who||'').trim()});log(`Order #${no}: ${lines.map(l=>l.q+' '+l.name).join(', ')}`);UI.ticket=[];UI.heard='';UI.who='';render();toast(`Order #${no} sent to the kitchen`);autoPrint(D.orders[D.orders.length-1]);return}
   if(a==='bump'){const o=(D.orders||[]).find(x=>x.no===+d.no);if(o&&o.status!=='Done'&&o.status!=='Cancelled'){o.status={New:'Preparing',Preparing:'Ready',Ready:'Done'}[o.status]||'Done';if(o.status==='Done'){o.doneAt=new Date().toISOString();log(`Order #${o.no} picked up, counted as a sale`)}render()}return}
   if(a==='cancelOrder'){const o=D.orders.find(x=>x.no===+d.no);if(o&&await ask(`Cancel order #${o.no}?`,'It leaves the kitchen screen and does not count as a sale.')){o.status='Cancelled';log(`Cancelled order #${o.no}`);render()}return}
   if(a==='refund'){const o=D.orders.find(x=>x.no===+d.no);if(o&&o.status==='Done'&&!o.refunded&&await ask(`Refund order #${o.no}?`,`${moneyC(o.totalC)} comes out of sales. Give the money back on your card reader. The food still counts as used.`)){o.refunded=true;o.refundedAt=new Date().toISOString();log(`Refunded order #${o.no}`);render()}return}
   if(a==='hideNote'){UI.note='';showBanner();return}
   if(a==='signup'){doSignup();return}
+  if(a==='printOrd'){const o=(dayRec(UI.day).orders||[]).find(x=>x.no===+d.no);printOrder(o,d.k==='receipt'?'receipt':'kitchen');return}
+  if(a==='prTest'){printLines(ticketLines({no:1,t:new Date().toISOString(),lines:[{name:'Cheeseburger',q:2,priceC:899},{name:'Fries',q:1,priceC:349,mods:['no salt']}],totalC:2147},'receipt'));return}
+  if(a==='prUsb'){usbConnect().then(()=>{toast('USB printer connected.');render()}).catch(e=>{if(e.name!=='NotFoundError')toast(e.message)});return}
+  if(a==='prBt'){btConnect().then(()=>{toast('Bluetooth printer connected.');render()}).catch(e=>{if(e.name!=='NotFoundError')toast(e.message)});return}
   if(a==='closeOpen'){UI.closeOpen=!UI.closeOpen;render();return}
   if(a==='closeCopy'){const t=closeText(closeSummary(UI.day));(navigator.clipboard?.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Summary copied. Paste it in a text.')).catch(()=>{prompt('Copy this summary:',t)});return}
   if(a==='hfTest'){speak('This is how CookAIe will read new orders. New order 12. 2 cheeseburgers, 1 fries.');toast(('speechSynthesis' in window)?'Playing a sample order.':'This browser cannot speak. Try Chrome or Safari.');return}
@@ -1366,6 +1422,8 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k={typed
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(t.id==='day'){if(t.value){UI.day=t.value;PH.img=null;render()}return}
+  if(t.id==='prW'||t.id==='prConn'||t.id==='prAuto'){prS()[{prW:'width',prConn:'conn',prAuto:'auto'}[t.id]]=t.value;save();render();return}
+  if(t.id==='prHead'||t.id==='prFoot'){prS()[t.id==='prHead'?'header':'footer']=t.value.slice(0,80);save();return}
   if(d.invcost!=null&&UI.inv?.rows?.[+d.invcost]){UI.inv.rows[+d.invcost].setCost=t.checked;return}
   if(t.id==='sqLoc'){if(t.value)sqCall('location',{locationId:t.value}).then(j=>{Object.assign(SQ,j);render()}).catch(e=>toast(e.message));return}
   if(d.rs!=null&&UI.rs?.[+d.rs]){UI.rs[+d.rs].use=t.checked;return}
