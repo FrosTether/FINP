@@ -5,6 +5,7 @@
 // Read sign-ups with:
 //   npx wrangler d1 execute cookaie-db --remote --command "select * from signups order by created desc"
 import { SQUARE_SCHEMA, squareApi, squareCallback, squareWebhook } from "./square.js";
+import { SYNC_SCHEMA, syncApi } from "./sync.js";
 const TRIAL_DAYS = 7;
 const SCHEMA = `CREATE TABLE IF NOT EXISTS signups (
   id TEXT PRIMARY KEY, store TEXT NOT NULL, owner TEXT NOT NULL, email TEXT NOT NULL,
@@ -22,6 +23,7 @@ async function ensureSchema(db) {
   const cols = (await db.prepare("PRAGMA table_info(signups)").all()).results.map(r => r.name);
   for (const c of EXTRA) if (!cols.includes(c.split(" ")[0])) await db.exec(`ALTER TABLE signups ADD COLUMN ${c}`);
   for (const q of SQUARE_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
+  for (const q of SYNC_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   schemaReady = true;
 }
 const priceFor = (env, plan, interval = "month") => (interval === "year"
@@ -99,6 +101,8 @@ export default {
       if (origin && new URL(origin).host !== url.host) return json({ error: "Not allowed" }, 403);
       let b; try { b = await request.json(); } catch { return json({ error: "Bad request" }, 400); }
       await ensureSchema(env.DB);
+
+      if (url.pathname.startsWith("/api/sync/")) return syncApi(env, request, url.pathname.slice(10), b);
 
       if (url.pathname === "/api/signup") {
         const store = clean(b.store, 80), owner = clean(b.owner, 80), email = clean(b.email, 120).toLowerCase(), device = clean(b.device, 40);
