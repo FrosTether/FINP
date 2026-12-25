@@ -25,5 +25,5 @@ STRIPE_PRICE_CREW = "price_1UqMT72Xqy66cyXPmIHqszEj"
 STRIPE_PRICE_KITCHEN = "price_1UqMTD2Xqy66cyXPwf3LOSvz"
 STRIPE_PRICE_GROUP = "price_1UqMTD2Xqy66cyXP2ltOQpdb"
 
-# Square: "sandbox" while testing, "production" for real stores. SQUARE_APP_ID and SQUARE_APP_SECRET are Secrets.
-SQUARE_ENV = "sandbox"
+# Square: "production" for real stores ("sandbox" only for testing). SQUARE_APP_ID and SQUARE_APP_SECRET are Secrets.
+SQUARE_ENV = "production"
