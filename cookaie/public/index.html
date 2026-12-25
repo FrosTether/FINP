@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CookAIe · Fare & Square</title>
+<title>CookAIe · All-in-one AI food inventory</title>
 <meta name="claude:search" content="Fare & Square is a working kitchen inventory program for restaurants. Staff ring up orders on a register by tapping or speaking, managers import items and menus from Excel or CSV, count stock on a count sheet or from photos with an on-device counter and tap-to-fix markers, log deliveries, waste and sales, close the day, and see usage, food cost, cost per plate and a suggested order, then export Excel or CSV files. Clean white back-office layout with blue buttons, like an inventory or food-cost app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -74,6 +74,24 @@ textarea{width:100%;min-height:160px;font:13px/1.5 ui-monospace,Menlo,Consolas,m
 @media(max-width:800px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .steps div{border-top:4px solid var(--acc);padding-top:10px}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+/* CookAIe look */
+.ai{color:var(--acc);font-weight:800;letter-spacing:.02em}
+.land{padding:18px 0 6px}.cookie{width:64px;height:64px;flex:none}.say{font-size:15px;font-weight:600;color:var(--mute);margin:2px 0 8px}.bens{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}.bens>div{border-top:4px solid var(--acc);padding-top:10px}.brandh{font-size:clamp(48px,9vw,84px);letter-spacing:-.02em;margin:0}.lead{font-size:clamp(20px,3vw,26px);font-weight:700;margin:4px 0 10px}
+a.btn{text-decoration:none}
+.feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.feat{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--bg)}.feat h3{margin:12px 0 4px}
+.mini{background:var(--card);border-radius:10px;padding:10px;font-size:13px;display:grid;gap:6px;min-height:132px;align-content:start}
+.mt{font-weight:700;font-size:12px;color:var(--mute)}.mr{display:flex;justify-content:space-between;gap:8px;background:#fff;border-radius:8px;padding:6px 8px}.mr.tot{background:none;font-size:15px}
+.mbtn{background:var(--acc);color:#fff;border-radius:8px;padding:7px;text-align:center;font-weight:700}.mp{background:var(--okbg);color:var(--ok);border-radius:999px;padding:1px 7px;font-size:11px}
+.mbig{font-size:22px;font-weight:800}.mstep{display:inline-block;width:20px;text-align:center;border:1px solid var(--line);border-radius:6px;background:#fff}
+.mfig{background:var(--acc);color:#fff;border-radius:8px;padding:8px}.mfig span{font-size:11px;opacity:.85;display:block}.mfig b{font-size:24px}
+.mq{background:#fff;border-radius:10px 10px 10px 2px;padding:8px}.ma{background:var(--acc);color:#fff;border-radius:10px 10px 2px 10px;padding:8px;margin-left:18px}
+.kicker{font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin:0 0 6px}
+.tag{font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.02em}
+.mark{background:linear-gradient(135deg,var(--acc),#00a3ff)}
+header{box-shadow:0 1px 0 var(--line),0 6px 18px rgba(10,92,255,.05)}
+.panel{box-shadow:0 1px 2px rgba(20,22,26,.04)}
+.fig.key{background:linear-gradient(135deg,var(--acc),#2f7bff)}
 #banner{max-width:1240px;margin:10px auto 0;padding:10px max(16px,3vw);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card)}#banner.err{background:var(--redbg);color:var(--red);font-weight:600}
 summary{min-height:44px;display:flex;align-items:center}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -83,7 +101,7 @@ summary{min-height:44px;display:flex;align-items:center}
 <body>
 <header>
  <div class="bar">
-  <div class="brand"><span class="mark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M4 8.5l2.6 2.6L12 5" fill="none" stroke="#fff" stroke-width="2"/></svg></span><span id="storeName">CookAIe</span></div>
+  <div class="brand"><span class="mark"><svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="#f6d7a7"/><path d="M51 20a7 7 0 0 1-8-8 24 24 0 1 0 14 14 7 7 0 0 1-6-6z" fill="#e9bd7b"/><circle cx="24" cy="26" r="4" fill="#5b3a1e"/><circle cx="37" cy="38" r="4" fill="#5b3a1e"/><circle cx="26" cy="42" r="3" fill="#5b3a1e"/><circle cx="39" cy="23" r="2.6" fill="#5b3a1e"/></svg></span><span style="display:grid;line-height:1.1"><span id="storeName">Cook<span class="ai">AI</span>e</span><span class="tag">All-in-one AI food inventory</span></span></div>
   <div class="row"><span id="trialBadge"></span><label for="day" class="small mute">Day</label><input type="date" id="day"></div>
  </div>
  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
@@ -554,7 +572,8 @@ function ocrPrep(img){const k=Math.min(1,2000/Math.max(img.naturalWidth,img.natu
   const sc=255/Math.max(1,hi-lo);for(let i=0;i<p.length;i+=4){const g=Math.max(0,Math.min(255,(p[i]-lo)*sc));p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);return c}
 async function ocrFile(f){const url=URL.createObjectURL(f);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Could not open that photo'));i.src=url});
   const canvas=ocrPrep(img);const w=await ocrWorker();const r=await w.recognize(canvas);return r?.data?.text||''}finally{URL.revokeObjectURL(url)}}
-async function readInvoicePhoto(f){if(!OCR_OK)return toast('This browser cannot read photos. Type the lines instead.');
+async function readInvoicePhoto(f){if(aiReady()){UI.ocrBusy=true;UI.ocrPct='Claude';render();try{await aiInvoicePhoto(f)}catch(e){toast(e.message)}UI.ocrBusy=false;render();return}
+  if(!OCR_OK)return toast('This browser cannot read photos. Type the lines instead.');
   UI.ocrBusy=true;UI.ocrPct=0;render();
   try{const text=await ocrFile(f);UI.ocrBusy=false;if(text.replace(/\s/g,'').length<8){render();return toast('No text could be read. Try a closer, flatter photo in good light.')}
     readInvoiceText(text,f.name||'photo');if(UI.inv)UI.inv.ocr=true;render()}
@@ -579,7 +598,7 @@ function readMenuText(text,file){const rows=adaptMenuText(text);if(!rows.length)
   UI.mi={file:file||'',rows:rows.map(r=>{const ex=S.menu.find(m=>normName(m.name)===normName(r.name));return{...r,use:true,exists:ex?ex.id:null}}),ocr:false};UI.tab='menu';render()}
 async function readMenuFile(f){try{
   if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){const t=await pdfText(await f.arrayBuffer());if(t.replace(/\s/g,'').length<12)return toast('That PDF has no readable text. Try a photo of it instead.');return readMenuText(t,f.name)}
-  if(/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic)$/i.test(f.name)){if(!OCR_OK)return toast('Photo reading works on the hosted app, not in this preview. Paste the menu text instead.');
+  if(/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic)$/i.test(f.name)){if(aiReady()){UI.ocrBusy=true;UI.ocrPct='Claude';render();try{await aiMenuPhoto(f)}catch(e){toast(e.message)}UI.ocrBusy=false;render();return}if(!OCR_OK)return toast('Photo reading works on the hosted app, not in this preview. Paste the menu text instead.');
     UI.ocrBusy=true;UI.ocrPct=0;render();const text=await ocrFile(f);UI.ocrBusy=false;if(text.replace(/\s/g,'').length<8){render();return toast('No text could be read. Try a closer, flatter photo in good light.')}
     readMenuText(text,f.name||'photo');if(UI.mi)UI.mi.ocr=true;render();return}
   readMenuText(await f.text(),f.name)}catch(e){UI.ocrBusy=false;render();toast(e.message||'Could not read that file')}}
@@ -589,9 +608,9 @@ function commitMenu(){const M=UI.mi;if(!M)return;const use=M.rows.filter(r=>r.us
   log(`Menu import${M.file?' from '+M.file:''}: ${added} dishes added, ${updated} prices updated`);UI.mi=null;render();toast(`${added} dishes added${updated?`, ${updated} updated`:''}. They are on the register now. Add recipes so stock math works.`)}
 function menuImportPanel(){const M=UI.mi;
   if(!M)return `<div class="panel soft" style="margin:14px 0"><h2 style="margin-top:0">Add dishes from a menu</h2><p class="small mute">Take a photo of your menu, open a PDF, or paste the text. You check every dish and price before anything is added, and the register sets itself up from the menu.</p>
-    <div class="row">${OCR_OK?'<button class="pri" data-act="miPhoto">Photo of the menu</button>':''}<button ${OCR_OK?'':'class="pri"'} data-act="miFile">Open a PDF or text file</button></div>
+    <div class="row">${OCR_OK||aiReady()?`<button class="pri" data-act="miPhoto">Photo of the menu${aiReady()?' (Claude reads it)':''}</button>`:''}<button ${OCR_OK?'':'class="pri"'} data-act="miFile">Open a PDF or text file</button></div>
     <details style="margin-top:8px"><summary class="small" style="cursor:pointer;font-weight:600">Paste menu text</summary><textarea id="miText" style="margin-top:8px;min-height:110px" placeholder="BURGERS&#10;Classic burger ........ 8.99&#10;Cheeseburger 9.49&#10;BREAKFAST&#10;Pancake stack 7.49"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="miRead">Read menu</button></div></details>
-    ${UI.ocrBusy&&UI.tab==='menu'?'<p class="note" style="margin-top:8px">Reading the photo… <span id="ocrPct">'+(UI.ocrPct||0)+'%</span>. The first time can take a minute while the reader downloads.</p>':''}</div>`;
+    ${UI.ocrBusy&&UI.tab==='menu'?'<p class="note" style="margin-top:8px">'+(UI.ocrPct==='Claude'?'Claude is reading the photo…':'Reading the photo… <span id="ocrPct">'+(UI.ocrPct||0)+'%</span>. The first time can take a minute while the reader downloads.')+'</p>':''}</div>`;
   return `<div class="panel" style="margin:14px 0"><h2 style="margin-top:0">Check ${M.rows.length} dishes${M.file?' from '+esc(M.file):''}</h2><p class="small mute">${M.ocr?'Read from a photo, so check each name and price. ':''}Untick anything that isn't a dish. Dishes you already have get their price updated.</p>
     <div class="scroll"><table class="stack"><thead><tr><th>Add</th><th>Dish</th><th class="n">Price</th><th>Category</th><th></th></tr></thead><tbody>${M.rows.map((r,i)=>`<tr><td><input type="checkbox" data-mi="${i}" data-f="use" ${r.use?'checked':''} style="min-height:0" aria-label="Add ${esc(r.name)}"></td><td><input class="w" data-mi="${i}" data-f="name" value="${esc(r.name)}" aria-label="Dish name">${r.desc?`<div class="small mute">${esc(r.desc)}</div>`:''}</td><td class="n"><input type="number" min="0" step="0.01" data-mi="${i}" data-f="price" value="${(r.priceC/100).toFixed(2)}" aria-label="Price"></td><td><input data-mi="${i}" data-f="category" value="${esc(r.category)}" style="width:140px" aria-label="Category"></td><td>${r.exists?'<span class="pill un">Updates price</span>':'<span class="pill ok">New</span>'}</td></tr>`).join('')}</tbody></table></div>
     <div class="row" style="margin-top:10px"><button class="pri" data-act="miGo">Add ${M.rows.filter(r=>r.use).length} dishes</button><button data-act="miCancel">Cancel</button></div></div>`}
@@ -604,18 +623,78 @@ const trialEnd=()=>new Date(Date.parse(S.account.trialStart)+TRIAL_DAYS*864e5);
 async function sendSignup(){const a=S.account;if(!a||a.sent||a.err||window.claude||typeof fetch!=='function'||!/^https?:/.test(globalThis.location?.protocol||''))return;
   try{const r=await fetch('/api/signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({store:a.store,owner:a.owner,email:a.email,trialStart:a.trialStart,device:S.storeId})});
     const j=await r.json().catch(()=>({}));if(r.ok&&j.id){a.sent=true;a.id=j.id;if(j.trialStart)a.trialStart=j.trialStart;a.status=j.status||'trial';save();render()}else if(j.error){a.err=j.error;save()}}catch(e){}}
-function signupView(){return `<div class="hero"><div><h1>Start your free ${TRIAL_DAYS}-day trial</h1><p class="mute" style="font-size:18px">${APP} runs your kitchen's register, prep, counts, deliveries and food-cost math. No card is needed, and nothing is charged.</p>
-   <div class="panel" style="margin-top:14px;max-width:520px"><div style="display:grid;gap:10px">
+const BRAND='Cook<span class="ai">AI</span>e';
+function featCard(title,desc,body){return `<div class="feat"><div class="mini" aria-hidden="true">${body}</div><h3>${title}</h3><p class="small mute">${desc}</p></div>`}
+function signupView(){const mr=(a,b,c='')=>`<div class="mr"><span>${a}</span><b>${b}</b>${c}</div>`;
+  const feats=[
+   featCard('Register with voice','Tap, type or say "two cheeseburgers and a fries". Paste phone and email orders too.',`<div class="mt">Ticket</div>${mr('2 × Cheeseburger','$18.98')}${mr('1 × Fries','$3.49')}<div class="mr tot"><span>Total</span><b>$22.47</b></div><div class="mbtn">Send to kitchen</div>`),
+   featCard('Kitchen screen','Orders move from new to ready to picked up, with a timer on each.',`<div class="mt">#12 · Preparing <span class="mp">4 min</span></div>${mr('2×','Cheeseburger')}${mr('1×','Fries')}<div class="mbtn">Mark ready</div>`),
+   featCard('Prep board','Set a ready-by time. It tells each station when to start, out loud.',`<div class="mt">Start now</div><div class="mbig">Brisket</div>${mr('Hot','8h')}${mr('Dice onion','starts 3:40 PM')}`),
+   featCard('Counts and photo counts','Count sheets with big buttons, or snap a shelf and tap to fix the count.',`${mr('Burger buns','<span class="mstep">−</span> 66 <span class="mstep">+</span>')}${mr('Patties 4 oz','<span class="mstep">−</span> 68 <span class="mstep">+</span>')}${mr('Fries','<span class="mstep">−</span> 44 <span class="mstep">+</span>')}`),
+   featCard('Deliveries from invoices','Paste an invoice, open a PDF or take a photo. Cases turn into units.',`<div class="mt">Invoice 55310</div>${mr('4 cs Burger buns','+192 each')}${mr('30 lb Fries','+30 lb')}<div class="mbtn">Add deliveries</div>`),
+   featCard('Food cost and ordering','Live stock, usage, waste, cost per plate and what to order, with or without par.',`<div class="mfig"><span>Food cost</span><b>28.4%</b></div>${mr('Order buns','2 cases')}${mr('Unaccounted','$6.20')}`),
+   featCard('AI helper','Add your own Claude key to read menus and invoices and to ask questions about your kitchen.',`<div class="mq">What should I order for the weekend?</div><div class="ma">2 cases of buns and 1 case of patties by Thursday.</div>`)];
+  const cookie='<svg class="cookie" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0a5cff"/><circle cx="32" cy="32" r="20" fill="#f6d7a7"/><path d="M47 22a6 6 0 0 1-7-7 20 20 0 1 0 12 12 6 6 0 0 1-5-5z" fill="#e9bd7b"/><circle cx="25" cy="27" r="3" fill="#5b3a1e"/><circle cx="36" cy="37" r="3" fill="#5b3a1e"/><circle cx="27" cy="40" r="2.4" fill="#5b3a1e"/><circle cx="38" cy="25" r="2" fill="#5b3a1e"/></svg>';
+  const ben=[['Know what to order','Live stock and par tell you before you run out, case by case.'],['Know your food cost','Recipes, counts and sales add up to cost per plate and food cost %.'],['Faster tickets','Orders go from the register, phone or email straight to the kitchen screen.'],['Built for the line','Big buttons, voice orders, prep call-outs, and it keeps working offline.']];
+  return `<div class="land"><div class="row" style="gap:14px;align-items:center">${cookie}<p class="kicker" style="margin:0">Introducing</p></div><h1 class="brandh">${BRAND}</h1><p class="say">Say it like cookie.</p><p class="lead">Your kitchen's AI assistant for inventory, prep and food cost.</p>
+   <p class="mute" style="font-size:18px;max-width:60ch">One app for the register, the kitchen screen, prep timers, counts, deliveries and the food-cost math, on the tablet you already have. Free for ${TRIAL_DAYS} days, no card.</p>
+   <div class="row" style="margin-top:14px"><a class="btn pri" href="#trial">Start your free trial</a><a class="btn" href="#features">See what it does</a></div>
+   <div class="bens">${ben.map(([a,b])=>`<div><h3>${a}</h3><p class="small mute">${b}</p></div>`).join('')}</div></div>
+   <h2 id="features">What CookAIe does</h2><p class="small mute">Example screens.</p><div class="feats">${feats.join('')}</div>
+   <div class="panel" id="trial" style="margin-top:22px;max-width:560px"><h2 style="margin-top:0">Start your free ${TRIAL_DAYS}-day trial</h2><p class="small mute">No card is needed, and nothing is charged.</p><div style="display:grid;gap:10px">
     <label class="small" style="display:grid;gap:4px">Restaurant name<input id="suStore" autocomplete="organization" value="${esc(S.store||'')}"></label>
     <label class="small" style="display:grid;gap:4px">Your name<input id="suOwner" autocomplete="name"></label>
     <label class="small" style="display:grid;gap:4px">Email<input id="suEmail" type="email" autocomplete="email" inputmode="email"></label>
     <button class="pri" data-act="signup">Start free trial</button></div>
-    <p class="small mute" style="margin-top:10px">Your kitchen data stays on this device. Only your name, email and restaurant name are sent, so we can keep your trial and approve your store.</p></div></div>
-   <div class="panel soft"><div class="steps">${[['Menu','Snap your menu, or import a spreadsheet. The register sets itself up.'],['Orders','Tap, type or speak orders. Paste orders from email or phone.'],['Prep and counts','Prep timers, count sheets, photo counts and delivery invoices.'],['Know','Live stock, food cost, cost per plate and what to order.']].map(([a,b])=>`<div><h3>${a}</h3><p class="small">${b}</p></div>`).join('')}</div></div></div>`}
+    <p class="small mute" style="margin-top:10px">Your kitchen data stays on this device. Only your name, email and restaurant name are sent, so we can keep your trial and approve your store.</p></div>`}
+
 function doSignup(){const store=$('suStore').value.trim(),owner=$('suOwner').value.trim(),email=$('suEmail').value.trim().toLowerCase();
   if(!store||!owner)return toast('Type your restaurant name and your name');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return toast('Type a valid email');
   S.account={store,owner,email,trialStart:new Date().toISOString(),sent:false,status:'trial'};if(!S.store)S.store=store;log(`Started the free ${TRIAL_DAYS}-day trial for ${store}`);UI.tab='home';render();sendSignup()}
 function trialBadge(){const n=trialLeft();if(n==null)return'';return n>0?`<span class="pill ${n<=2?'un':'ok'}" title="Free trial">Free trial: ${n} day${n===1?'':'s'} left</span>`:`<span class="pill un">Trial ended ${trialEnd().toLocaleDateString([], {month:'short',day:'numeric'})}</span>`}
+
+/* ---------- optional AI helper: each store brings its own Claude API key ---------- */
+// The key is kept only in this browser (its own storage entry, never in S, backups or exports) and is sent only to api.anthropic.com.
+// Everything else in the app works without it. Anything the AI reads goes to a review screen; nothing is saved until the manager confirms.
+const AI_KEY='cookaie.claudeKey',AI_MODEL='claude-opus-5-6';
+const aiKey=()=>{try{return localStorage.getItem(AI_KEY)||''}catch(e){return''}};
+const aiReady=()=>!!aiKey()&&typeof fetch==='function'&&!window.claude;
+async function claudeCall(body){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':aiKey(),'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:AI_MODEL,max_tokens:16000,fallbacks:'default',...body,output_config:{effort:'medium',...(body.output_config||{})}})});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const m=j?.error?.message||'';if(r.status===401)throw new Error('Claude did not accept the API key. Check it on the Import and export tab.');if(r.status===429)throw new Error('Claude is busy or your key hit its limit. Try again in a minute.');throw new Error('Claude could not answer'+(m?': '+m:'.'))}
+  if(j.stop_reason==='refusal')throw new Error('Claude declined this request.');
+  if(j.stop_reason==='schema_enforcement_failed')throw new Error('Claude could not read that clearly. Try again or use a clearer photo.');
+  if(j.stop_reason==='max_tokens')throw new Error('The answer was too long and got cut off. Try a smaller photo or question.');
+  const texts=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text);return texts}
+async function claudeJson(prompt,schema,image){const content=[];if(image)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:image}});content.push({type:'text',text:prompt});
+  const t=await claudeCall({messages:[{role:'user',content}],output_config:{format:{type:'json_schema',schema}}});const last=t[t.length-1];if(!last)throw new Error('Claude sent no answer');return JSON.parse(last)}
+function photoB64(f){return new Promise((res,rej)=>{const url=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.82).split(',')[1])};im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Could not open that photo'))};im.src=url})}
+const MENU_SCHEMA={type:'object',additionalProperties:false,required:['dishes'],properties:{dishes:{type:'array',items:{type:'object',additionalProperties:false,required:['name','price','category'],properties:{name:{type:'string'},price:{type:['number','null']},category:{type:'string'}}}}}};
+const INV_SCHEMA={type:'object',additionalProperties:false,required:['vendor','invoice_number','lines'],properties:{vendor:{type:['string','null']},invoice_number:{type:['string','null']},lines:{type:'array',items:{type:'object',additionalProperties:false,required:['name','qty','unit'],properties:{name:{type:'string'},qty:{type:'number'},unit:{type:'string'}}}}}};
+async function aiMenuPhoto(f){const img=await photoB64(f);const r=await claudeJson('This is a photo of a restaurant menu. List every dish with its price as printed and the menu section it sits under (empty string if none). Use null for a price you cannot read. Skip descriptions, add-ons without their own price, and anything that is not a dish.',MENU_SCHEMA,img);
+  const rows=(r.dishes||[]).filter(d=>d.name&&d.name.trim()).slice(0,200).map(d=>{const name=d.name.trim().slice(0,60),ex=S.menu.find(m=>normName(m.name)===normName(name));return{name,priceC:d.price==null?0:cents(d.price),category:(d.category||'').trim().slice(0,40),desc:d.price==null?'Price not readable':'',use:d.price!=null,exists:ex?ex.id:null}});
+  if(!rows.length)throw new Error('No dishes found in that photo');UI.mi={file:f.name||'photo',rows,ocr:true,ai:true};UI.tab='menu'}
+async function aiInvoicePhoto(f){const img=await photoB64(f);const r=await claudeJson('This is a photo of a food delivery invoice or receipt for a restaurant. List each product line with the quantity delivered and its unit as written (cs, lb, ea, gal, bag, box and so on; empty string if none). Skip totals, taxes, fees, deposits and payment lines. Give the vendor name and invoice number if printed, otherwise null.',INV_SCHEMA,img);
+  const lines=(r.lines||[]).filter(l=>l.name&&l.qty>0).slice(0,80).map(l=>({name:l.name.trim().slice(0,80),qty:num(l.qty),unit:normUnit(l.unit||''),raw:''}));if(!lines.length)throw new Error('No delivery lines found in that photo');
+  const rows=lines.map(l=>{const m=matchItem(l.name,'invoice');const it=m.id&&m.id!=='-'?item(m.id):null;return{...l,pick:m.id,how:m.how,units:it?invUnits(l,it):l.qty}});
+  UI.inv={vendor:(r.vendor||'').slice(0,80),invoiceNo:(r.invoice_number||'').slice(0,40),autoId:'photo-'+fnv(JSON.stringify(lines)),file:f.name||'photo',rows,keep:true,ocr:true};UI.tab='day'}
+function storeSnapshot(){const d=UI.day,R=report(d),sold=soldMap(d);
+  const items=S.items.map(it=>{const L=liveStock(it,d),o=orderFor(it,d);return [it.name,it.unit,num(it.cost),num(it.par),num(it.reorder),L?r1(L.n):null,L?L.src:'no count yet',o?o.cases:null].join(' | ')});
+  const dishes=S.menu.map(m=>[m.name,(num(m.priceC)/100).toFixed(2),plateCost(m).toFixed(2),fmt(sold[m.id]||0),m.recipe.map(r=>`${fmt(r.qty)} ${item(r.item)?.unit||''} ${item(r.item)?.name||'?'}`).join('; ')].join(' | '));
+  const days=Object.keys(S.days).sort().slice(-7).map(k=>{const rr=report(k);return `${k}: sales ${money(rr.sales)}, cost of goods ${money(rr.cogs)}, food cost ${rr.fc==null?'not enough data':rr.fc.toFixed(1)+'%'}, waste ${money(rr.waste)}`});
+  return `Store: ${S.store||'unnamed'}\nSelected day: ${d}\n\nItems (name | unit | cost per unit | par | reorder at | on hand now | where on-hand comes from | suggested cases to order):\n${items.join('\n')||'none'}\n\nDishes (name | price | plate cost | sold on selected day | recipe):\n${dishes.join('\n')||'none'}\n\nLast 7 days:\n${days.join('\n')||'none'}\n\nSelected day totals: sales ${money(R.sales)}, cost of goods ${money(R.cogs)}, food cost ${R.fc==null?'not enough data':R.fc.toFixed(1)+'%'}, unaccounted ${money(R.unacc)}.`.slice(0,60000)}
+async function askCookAIe(q){UI.askBusy=true;UI.askA='';render();
+  try{const t=await claudeCall({system:'You are CookAIe, the kitchen assistant inside a restaurant inventory app. Answer the manager\'s question using only the store data given. Say plainly when the data needed is missing, and say which count or entry would fill the gap. Keep answers short and practical: a direct answer first, then at most a few short lines. You cannot change anything in the app; when a change would help, tell the manager what to enter and where.',messages:[{role:'user',content:[{type:'text',text:storeSnapshot(),cache_control:{type:'ephemeral'}},{type:'text',text:'Question: '+q}]}]});
+    UI.askA=t.join('\n').trim()||'No answer came back.'}catch(e){UI.askA='';toast(e.message)}UI.askBusy=false;render()}
+function askPanel(){if(!S.items.length&&!S.menu.length)return'';
+  if(!aiReady())return `<div class="panel soft" style="margin:14px 0"><h2 style="margin-top:0">Ask CookAIe</h2><p class="small mute">${window.claude?'The AI helper works on the hosted app, not in this preview.':'Ask questions about your stock, orders and food cost in plain words. Add your own Claude API key on the Import and export tab to turn it on. Everything else works without it.'}</p>${window.claude?'':'<button data-tab="data">Add a Claude key</button>'}</div>`;
+  return `<div class="panel" style="margin:14px 0"><h2 style="margin-top:0">Ask CookAIe</h2><div class="row"><input id="askQ" placeholder="What should I order for the weekend?" aria-label="Ask a question" style="flex:1;min-width:220px" value="${esc(UI.askQ||'')}"><button class="pri" data-act="askGo" ${UI.askBusy?'disabled':''}>${UI.askBusy?'Thinking…':'Ask'}</button></div>
+    ${UI.askA?`<div class="note" style="margin-top:10px;white-space:pre-wrap;color:var(--ink)">${esc(UI.askA)}</div><p class="small mute" style="margin-top:6px">Answers come from your saved counts, sales and recipes. Check before you act on them.</p>`:''}</div>`}
+function aiSettingsPanel(){const k=aiKey();
+  return `<div class="panel" style="margin-top:18px"><h2 style="margin-top:0">AI helper (optional)</h2><p class="small mute">Add your own Claude API key to read menu and invoice photos with Claude and to ask questions about your kitchen. Usage is billed to your Anthropic account. The key stays in this browser only. It is not in backups or exports and is sent only to Anthropic.</p>
+    ${window.claude?'<p class="small mute">The AI helper works on the hosted app, not in this preview.</p>':k?`<p><span class="pill ok">Key saved</span> ending in ${esc(k.slice(-4))} · model Claude Opus 5.6</p><div class="row"><button class="del" data-act="aiRemove">Remove key</button></div>`:`<div class="row"><input id="aiKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-label="Claude API key" style="flex:1;min-width:220px"><button class="pri" data-act="aiSave">Save key</button></div><p class="small mute" style="margin-top:6px">Get a key in the Claude Console at platform.claude.com, under API keys. Claude Opus 5.6 needs your Anthropic organization to keep 30-day data retention.</p>`}</div>`}
 
 /* ---------- review screens for imports ---------- */
 const HOW={saved:'<span class="pill ok">Saved match</span>',exact:'<span class="pill ok">Exact</span>',check:'<span class="pill un">Check this</span>',none:'<span class="pill bad">Not found</span>'};
@@ -643,7 +722,7 @@ function salesReview(){const R=UI.sr;if(!R)return'';const C=salesChecks(R);
     <label class="row small" style="margin-top:8px"><input type="checkbox" id="srKeep" ${R.keep?'checked':''} style="min-height:0"> Remember these matches for next time</label>
     <div class="row" style="margin-top:10px"><button class="pri" data-act="srGo" ${C.dup?'disabled':''}>Import sales</button><button data-act="srCancel">Cancel</button></div></div>`}
 function invoicePanel(dis){const V=UI.inv;
-  if(!V)return `<details style="margin-top:10px"><summary class="small" style="cursor:pointer;font-weight:600">Paste a delivery invoice, or open a PDF</summary><textarea id="invText" style="margin-top:8px;min-height:110px" placeholder="Vendor: Example Foods&#10;Invoice 1042&#10;4 cs Burger buns&#10;10 lb Fries"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="invRead" ${dis}>Read invoice</button><button data-act="invFile" ${dis}>Open a PDF or text file</button>${OCR_OK?`<button data-act="invPhoto" ${dis}>Read a photo</button>`:''}</div></details>`;
+  if(!V)return `<details style="margin-top:10px"><summary class="small" style="cursor:pointer;font-weight:600">Paste a delivery invoice, or open a PDF</summary><textarea id="invText" style="margin-top:8px;min-height:110px" placeholder="Vendor: Example Foods&#10;Invoice 1042&#10;4 cs Burger buns&#10;10 lb Fries"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="invRead" ${dis}>Read invoice</button><button data-act="invFile" ${dis}>Open a PDF or text file</button>${OCR_OK||aiReady()?`<button data-act="invPhoto" ${dis}>Read a photo${aiReady()?' with Claude':''}</button>`:''}</div></details>`;
   return `<div class="panel" style="margin-top:10px"><h3>Check this delivery${V.vendor?' from '+esc(V.vendor):''}</h3><p class="small mute">${V.invoiceNo?'Invoice '+esc(V.invoiceNo):'No invoice number found.'}${V.file?' · '+esc(V.file):''}${V.ocr?' · read from a photo, so check every line':''}</p>
     <div class="scroll"><table class="stack"><thead><tr><th>On the invoice</th><th>Your item</th><th class="n">Units to add</th><th></th></tr></thead><tbody>${V.rows.map((r,i)=>{const it=item(r.pick);return `<tr><td>${esc(r.name)} <span class="small mute">${fmt(r.qty)} ${esc(r.unit)}</span></td><td><select data-inv="${i}" data-f="pick" aria-label="Item">${itemOpts(r.pick)}</select></td><td class="n"><input type="number" min="0" step="any" data-inv="${i}" data-f="units" value="${esc(r.units)}" aria-label="Units"> <span class="small mute">${esc(it?.unit||'')}</span></td><td>${HOW[r.how]||''}</td></tr>`}).join('')}</tbody></table></div>
     <p class="small mute">Cases are turned into units using each item's case size. Change any number before adding.</p>
@@ -707,11 +786,11 @@ function startVoice(){
 const TABS=[['home','Today'],['register','Register'],['kitchen','Kitchen'],['prep','Prep'],['count','Count'],['day','Day log'],['reports','Reports'],['items','Items'],['menu','Menu'],['data','Import and export']];
 function render(){
   $('tabs').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" class="${UI.tab===k?'on':''}">${l}</button>`).join('');
-  $('day').value=UI.day;$('storeName').textContent=S.store?S.store+' · '+APP:APP;
-  const v=!S.account?signupView:({home,register,kitchen,prep,count,day,reports,items,menu,data}[UI.tab]||home);$('main').innerHTML=v();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge():'');$('tabs').hidden=!S.account;if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
+  $('day').value=UI.day;$('storeName').innerHTML=S.store?esc(S.store)+' · '+BRAND:BRAND;
+  const v=!S.account?signupView:({home,register,kitchen,prep,count,day,reports,items,menu,data}[UI.tab]||home);$('main').innerHTML=v();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge():'');$('tabs').style.display=S.account?'':'none';if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
 }
 function home(){
-  if(!S.items.length)return `<div class="hero"><div><h1>Kitchen inventory and food-cost math</h1><p class="mute" style="font-size:18px">Ring up orders by tap or voice, count stock on a count sheet or from photos, log deliveries and waste, and see live stock, food cost and what to order. Works with PAR or on its own. Everything you enter stays saved in this browser.</p>
+  if(!S.items.length)return `<div class="hero"><div><p class="kicker">CookAIe</p><h1>Your all-in-one AI food inventory system</h1><p class="mute" style="font-size:18px">Ring up orders by tap or voice, count stock on a count sheet or from photos, log deliveries and waste, and see live stock, food cost and what to order. Works with PAR or on its own. Everything you enter stays saved in this browser.</p>
     <div class="row" style="margin-top:14px"><button class="pri" data-act="import">Import Excel or CSV</button><button data-tab="items">Add items by hand</button><button data-act="sample">Load a sample kitchen</button></div>
     <p class="small mute" style="margin-top:10px">Start with your item list (name, unit, case size, cost, par). Templates are on the Import and export tab.</p></div>
     <div class="panel soft"><div class="steps">${[['Import','Bring in your items and menu from Excel or CSV.'],['Count','Photograph a shelf. The counter marks each item; tap to fix.'],['Close','Log deliveries, waste and sales, then close the day.'],['Know','Usage, food cost, cost per plate and a suggested order.']].map(([a,b])=>`<div><h3>${a}</h3><p class="small">${b}</p></div>`).join('')}</div></div></div>`;
@@ -719,6 +798,7 @@ function home(){
   return `<h1>${counted===S.items.length?(D?.closed?'Day closed':'All items counted'):`${S.items.length-counted} of ${S.items.length} items left to count`}</h1><p class="mute">${esc(UI.day)}${D?.closed?' · closed, counts locked':''}</p>
    <div class="figs"><div class="fig key"><span class="small mute">Food cost</span><b>${R.fc==null?'–':R.fc.toFixed(1)+'%'}</b></div><div class="fig"><span class="small mute">Cost of goods used</span><b>${money(R.cogs)}</b></div><div class="fig"><span class="small mute">Food sales</span><b>${money(R.sales)}</b></div><div class="fig"><span class="small mute">Waste</span><b>${money(R.waste)}</b></div><div class="fig"><span class="small mute">Unaccounted</span><b class="${R.unacc>0.005?'bad':''}">${money(R.unacc)}</b></div></div>
    ${R.fc==null?'<p class="small mute">Food cost needs sales for the day and a count from an earlier day.</p>':''}
+   ${askPanel()}
    <div class="row" style="margin:14px 0"><button class="pri" data-tab="register">Open register</button><button data-tab="count">Count stock</button><button data-tab="day">Log deliveries, waste, sales</button><button data-tab="reports">See reports</button></div>
    <h2>Live stock</h2><p class="small mute">Last count, plus deliveries, minus what register sales and waste used since. Count to correct it.</p><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">On hand now</th><th class="n">Reorder at</th><th>From</th></tr></thead><tbody>${S.items.map(it=>{const L=liveStock(it,UI.day);return `<tr><td><b>${esc(it.name)}</b></td><td class="n ${L&&L.n<=num(it.reorder)?'bad':''}">${L?fmt(L.n)+' '+esc(it.unit):'–'}</td><td class="n">${fmt(num(it.reorder))}</td><td class="small mute">${L?esc(L.src):'No count yet'}</td></tr>`}).join('')}</tbody></table></div>
    <h2>Low stock</h2>${low.length?`<p>${low.map(i=>`<b>${esc(i.name)}</b>`).join(', ')} ${low.length>1?'are':'is'} at or below the reorder point.</p>`:'<p class="mute">Nothing at or below its reorder point.</p>'}`;
@@ -799,7 +879,7 @@ function day(){
   return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">${esc(UI.day)}</h1>${D.closed?`<span class="row"><span class="pill ok">Closed</span><button data-act="reopen">Reopen day</button></span>`:`<button class="pri" data-act="close">Close the day</button>`}</div>
    <p class="mute">Closing locks the day's counts and records it in the change log.</p>
    <div class="grid2"><div>
-    <h2>Deliveries received</h2><div class="row"><select id="rI" aria-label="Item">${opts}</select><input id="rQ" type="number" min="0" step="any" placeholder="Units" aria-label="Units received"><button data-act="addRecv" ${dis}>Add</button></div>${UI.ocrBusy?'<p class="note">Reading the photo… <span id="ocrPct">'+(UI.ocrPct||0)+'%</span>. The first time can take a minute while the reader downloads.</p>':''}${invoicePanel(dis)}${lst(D.received,'received')}
+    <h2>Deliveries received</h2><div class="row"><select id="rI" aria-label="Item">${opts}</select><input id="rQ" type="number" min="0" step="any" placeholder="Units" aria-label="Units received"><button data-act="addRecv" ${dis}>Add</button></div>${UI.ocrBusy?'<p class="note">'+(UI.ocrPct==='Claude'?'Claude is reading the photo…':'Reading the photo… <span id="ocrPct">'+(UI.ocrPct||0)+'%</span>. The first time can take a minute while the reader downloads.')+'</p>':''}${invoicePanel(dis)}${lst(D.received,'received')}
     <h2>Waste</h2><div class="row"><select id="wI" aria-label="Item">${opts}</select><input id="wQ" type="number" min="0" step="any" placeholder="Units" aria-label="Units wasted"><select id="wW" aria-label="Reason"><option>Dropped</option><option>Expired</option><option>Burned</option><option>Comped</option><option>Other</option></select><button data-act="addWaste" ${dis}>Add</button></div>${lst(D.waste,'waste')}
    </div><div>
     <h2>Sales by dish</h2>${S.menu.length?(()=>{const all=soldMap(UI.day);return `<div class="scroll"><table><thead><tr><th>Dish</th><th class="n">Typed in</th><th class="n">Total sold</th></tr></thead><tbody>${S.menu.map(m=>`<tr><td>${esc(m.name)}</td><td class="n"><input type="number" min="0" step="1" id="sold-${esc(m.id)}" data-sold="${esc(m.id)}" value="${D.sales[m.id]??''}" aria-label="Sold ${esc(m.name)}"></td><td class="n">${fmt(all[m.id]||0)}</td></tr>`).join('')}</tbody></table></div><p class="small mute">Total sold adds what you type here, orders picked up today and imported sales reports. Import a report on the Import and export tab.</p>${importsList(UI.day,D)}`})():'<p class="mute">Add dishes on the Menu tab to enter sales.</p>'}
@@ -846,6 +926,7 @@ function data(){
    <div class="panel"><h2 style="margin-top:0">Export for ${esc(UI.day)}</h2><div class="row"><button class="pri" data-act="exCountXlsx">Count (.xlsx)</button><button data-act="exCountCsv">Count (.csv)</button><button data-act="exR365">Restaurant365 count (.csv)</button><button data-act="exReport">Full report (.xlsx)</button><button data-act="exOrder">Order (.csv)</button></div>
      <p class="small mute" style="margin-top:8px">Restaurant365's count import takes item ID, item name and quantity with no header row. A PAR Data Central template needs a sample export from your store.</p>
      <h3 style="margin-top:18px">Backup</h3><div class="row"><button data-act="backup">Save backup (.json)</button><button data-act="restore">Restore backup</button><button class="del" data-act="wipe">Erase all data</button></div></div></div>
+   ${aiSettingsPanel()}
    <p class="small mute" style="margin-top:18px">Photo reading uses Tesseract.js, open source under the Apache License 2.0. Its license is in vendor/tesseract/LICENSE.txt.</p>`;
 }
 
@@ -891,6 +972,9 @@ document.addEventListener('click',async e=>{
   if(a==='refund'){const o=D.orders.find(x=>x.no===+d.no);if(o&&o.status==='Done'&&!o.refunded&&await ask(`Refund order #${o.no}?`,`${moneyC(o.totalC)} comes out of sales. Give the money back on your card reader. The food still counts as used.`)){o.refunded=true;o.refundedAt=new Date().toISOString();log(`Refunded order #${o.no}`);render()}return}
   if(a==='hideNote'){UI.note='';showBanner();return}
   if(a==='signup'){doSignup();return}
+  if(a==='aiSave'){const v=($('aiKeyIn')?.value||'').trim();if(!/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(v))return toast('That does not look like a Claude API key. It starts with sk-ant-');try{localStorage.setItem(AI_KEY,v)}catch(e){return toast('This browser would not save the key')}log('Added a Claude API key on this device');render();toast('Key saved on this device');return}
+  if(a==='aiRemove'){if(await ask('Remove the Claude key from this device?','The AI helper turns off here. Everything else keeps working.')){try{localStorage.removeItem(AI_KEY)}catch(e){}log('Removed the Claude API key from this device');UI.askA='';render()}return}
+  if(a==='askGo'){const q=($('askQ')?.value||'').trim();if(!q)return toast('Type a question');UI.askQ=q;askCookAIe(q);return}
   if(a==='gotoPaste'){UI.tab='data';render();$('paste')?.scrollIntoView();return}
   if(a==='poRead'){UI.lastSrc=($('poSrc')?.value||'').trim();readPasted();return}
   if(a==='poKitchen'||a==='poSale'){const v=$('poId2')?.value?.trim();if(v)UI.po.externalId=v;commitPasted(a==='poSale'?'sale':'kitchen');return}
@@ -955,7 +1039,7 @@ document.addEventListener('click',async e=>{
   else if(a==='copy'){navigator.clipboard?.writeText(UI.copy.text).then(()=>toast('Copied')).catch(()=>{$('copyT').select();toast('Select the text and copy it')})}
   else if(a==='closeCopy'){UI.copy=null;render()}
 });
-document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k={typed:'typedGo',prepIn:'prepAdd'}[e.target.id];if(k){e.preventDefault();document.querySelector(`[data-act=${k}]`)?.click()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const k={typed:'typedGo',prepIn:'prepAdd',askQ:'askGo'}[e.target.id];if(k){e.preventDefault();document.querySelector(`[data-act=${k}]`)?.click()}});
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(t.id==='day'){if(t.value){UI.day=t.value;PH.img=null;render()}return}
