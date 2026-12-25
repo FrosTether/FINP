@@ -117,7 +117,7 @@ header{box-shadow:0 1px 0 var(--line),0 6px 18px rgba(10,92,255,.05)}
 #banner{max-width:1240px;margin:10px auto 0;padding:10px max(16px,3vw);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card)}#banner.err{background:var(--redbg);color:var(--red);font-weight:600}
 summary{min-height:44px;display:flex;align-items:center}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.billtog{margin:8px 0}.billtog .pill{margin-left:4px}.checks{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.checks .pill{min-width:22px;text-align:center}.flags{margin:6px 0 8px;padding-left:18px}.flags li{margin:4px 0}.plan .head{font-weight:700;color:var(--brand,#0a5cff);font-size:14px}.plan .soon{font-size:13px;color:var(--mute,#667)}.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}.plan{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:6px}.plan.pop{border:2px solid var(--brand,#0a5cff)}.plan h3{margin:4px 0 0}.plan .price b{font-size:30px;font-weight:800}.plan ul{margin:4px 0 10px;padding-left:18px;flex:1}.plan li{margin:3px 0;font-size:14px}.plan .btn{text-align:center}
+.billtog{margin:8px 0}.billtog .pill{margin-left:4px}.checks{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.checks .pill{min-width:22px;text-align:center}.demobar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#eef4ff;border:1px solid #c9dafc;border-radius:12px;padding:10px 14px;margin:0 0 14px}.howgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.how{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff}.how .num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brand,#0a5cff);color:#fff;font-weight:800}.sqsell{display:grid;grid-template-columns:2fr 1fr;gap:18px;align-items:center}.sqlist{margin:0;padding-left:18px}.sqlist li{margin:6px 0}@media(max-width:700px){.sqsell{grid-template-columns:1fr}}.flags{margin:6px 0 8px;padding-left:18px}.flags li{margin:4px 0}.plan .head{font-weight:700;color:var(--brand,#0a5cff);font-size:14px}.plan .soon{font-size:13px;color:var(--mute,#667)}.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}.plan{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:6px}.plan.pop{border:2px solid var(--brand,#0a5cff)}.plan h3{margin:4px 0 0}.plan .price b{font-size:30px;font-weight:800}.plan ul{margin:4px 0 10px;padding-left:18px;flex:1}.plan li{margin:3px 0;font-size:14px}.plan .btn{text-align:center}
 .faq{display:grid;gap:8px;max-width:820px}.faq details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff}.faq summary{font-weight:700;cursor:pointer}.faq p{margin:8px 0 2px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -192,6 +192,7 @@ function keepCopy(k,raw){try{localStorage.setItem(k,raw);return true}catch(e){SA
 try{const u=JSON.parse(localStorage.getItem(KEY+'.ui')||localStorage.getItem(OLD+'.ui')||'null');if(u)Object.assign(UI,{tab:u.tab||'home',day:u.day||today()})}catch(e){}
 function showBanner(){let b=$('banner');const t=UI.saveErr||UI.note;if(!t){b?.remove();return}if(!b){b=document.createElement('div');b.id='banner';b.setAttribute('role','status');$('main').before(b)}b.className='banner'+(UI.saveErr?' err':'');b.innerHTML=`<span>${esc(t)}</span>${UI.saveErr?'<button data-tab="data">Backups</button>':'<button data-act="hideNote">OK</button>'}`}
 function save(){
+  if(typeof DEMO!=='undefined'&&DEMO)return;
   if(SAVE_LOCK)return showBanner();
   try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(KEY+'.ui',JSON.stringify({tab:UI.tab,day:UI.day}));if(UI.saveErr&&!/could not be read|not letting/.test(UI.saveErr))UI.saveErr=''}
   catch(e){const full=e&&(e.name==='QuotaExceededError'||e.name==='NS_ERROR_DOM_QUOTA_REACHED'||e.code===22||e.code===1014);
@@ -666,9 +667,9 @@ function signupView(){const mr=(a,b,c='')=>`<div class="mr"><span>${a}</span><b>
   const ben=[['Know what to order','Live stock and par tell you before you run out, case by case.'],['Know your food cost','Recipes, counts and sales add up to cost per plate and food cost %.'],['Faster tickets','Orders go from the register, phone or email straight to the kitchen screen.'],['Built for the line','Big buttons, voice orders, prep call-outs, and it keeps working offline.']];
   return `<div class="land"><div class="row" style="gap:14px;align-items:center">${cookie}<p class="kicker" style="margin:0">Introducing Cookie</p></div><h1 class="brandh">${BRAND}</h1><p class="say">Say it like cookie.</p><p class="lead">The new best friend for managers and crew. Inventory, prep and food cost in one AI app, free for ${TRIAL_DAYS} days with no card.</p>
    <p class="mute" style="font-size:18px;max-width:60ch">One app for the register, the kitchen screen, prep timers, counts, deliveries and the food-cost math, on the tablet you already have. Free for ${TRIAL_DAYS} days, no card.</p>
-   <div class="row" style="margin-top:14px"><a class="btn pri" href="#trial">Start your free trial</a><a class="btn" href="#features">See what it does</a>${installBits()}</div>
+   <div class="row" style="margin-top:14px"><button class="pri" data-act="demoStart">Try the demo</button><a class="btn" href="#trial">Start free trial</a><a class="btn" href="#features">See what it does</a>${installBits()}</div><p class="small mute" style="margin-top:6px">The demo opens a sample diner with a week of counts, sales and orders. No sign-up.</p>
    <div class="bens">${ben.map(([a,b])=>`<div><h3>${a}</h3><p class="small mute">${b}</p></div>`).join('')}</div></div>
-   <h2 id="features">What CookAIe does</h2><p class="small mute">Example screens.</p><div class="feats">${feats.join('')}</div>
+   ${howSection()}${squareSection()}<h2 id="features">What CookAIe does</h2><p class="small mute">Example screens.</p><div class="feats">${feats.join('')}</div>
    ${standoutSection()}${pricingSection()}${faqSection()}<div class="panel" id="trial" style="margin-top:22px;max-width:560px"><h2 style="margin-top:0">Start your free ${TRIAL_DAYS}-day trial</h2><p class="small mute">No card is needed, and nothing is charged.</p><div style="display:grid;gap:10px">
     <label class="small" style="display:grid;gap:4px">Plan<select id="suPlan">${PLANS.map(p=>`<option value="${p.k}" ${(UI.plan||'crew')===p.k?'selected':''}>${p.name}: ${priceLabel(p)}</option>`).join('')}</select></label>
     <label class="small" style="display:grid;gap:4px">Restaurant name<input id="suStore" autocomplete="organization" value="${esc(S.store||'')}"></label>
@@ -734,6 +735,10 @@ function faqSection(){return `<h2 id="faq" style="margin-top:28px">Questions own
 
 const STANDOUT=[['Works with Square','Keep Square, even Square Free, for the register. CookAIe brings in its menu and sales.'],['60-second close','Food cost, waste and tomorrow\'s order on one screen before you lock up.'],['Price-change alerts','See when a vendor raises a price on an invoice, and which dish margins it hits.'],['Menu profit ranking','Your stars and your problem dishes by real profit, not just sales.'],['Hands-free kitchen','Reads new tickets out loud. Say "bump 12" to move an order along.'],['Cookie agent','Drafts the vendor order, sets up recipes and tunes pars. You approve every step.']];
 function standoutSection(){return `<h2 style="margin-top:28px">What makes CookAIe different</h2><div class="bens">${STANDOUT.map(([a,b])=>`<div><h3>${a}</h3><p class="small mute">${b}</p></div>`).join('')}</div>`}
+
+function howSection(){const steps=[['1','Bring in your menu and items','From Square, a menu photo, a PDF or a spreadsheet. The register builds itself.'],['2','Count, receive and sell','Count sheets or shelf photos, invoices for deliveries, and sales from the register or Square.'],['3','Know your numbers every night','Food cost, waste, menu profit and tomorrow\'s order in the 60-second close.']];
+  return `<h2 id="how" style="margin-top:28px">How it works</h2><div class="howgrid">${steps.map(([n,a,b])=>`<div class="how"><span class="num">${n}</span><h3>${a}</h3><p class="small mute">${b}</p></div>`).join('')}</div>`}
+function squareSection(){return `<div class="panel sqsell" style="margin:24px 0"><div><p class="kicker" style="margin:0">Works with Square</p><h2 style="margin:6px 0">Keep Square Free. Add the kitchen brain.</h2><p class="mute">Square takes the payments. CookAIe brings in your Square menu and completed sales, turns them into stock used, and shows food cost, waste and what to order. It only reads from Square, so it never charges cards or changes your account.</p><div class="row"><button class="pri" data-act="demoStart">Try the demo</button><a class="btn" href="#pricing">See plans</a></div></div><ul class="small sqlist"><li>Menu with sections and sizes, in one tap</li><li>Completed orders become sales, once each</li><li>Stock comes off through your recipes</li><li>Food cost and margins update every day</li></ul></div>`}
 
 function doSignup(){const store=$('suStore').value.trim(),owner=$('suOwner').value.trim(),email=$('suEmail').value.trim().toLowerCase();
   if(!store||!owner)return toast('Type your restaurant name and your name');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return toast('Type a valid email');
@@ -1036,6 +1041,24 @@ function printerPanel(){if(!planHas('register'))return'';const P=prS(),conn=PR.k
    <div class="row" style="margin-top:8px"><button data-act="prTest">Print a test receipt</button></div>
    <p class="small mute" style="margin-top:6px">The print dialog works with any printer set up on this phone, tablet or computer. For tickets with no dialog, use a USB or Bluetooth ESC/POS printer in Chrome or Edge.</p></div>`}
 
+/* ---------- no-sign-up demo: a sample diner in memory only; never saved, never touches a real store ---------- */
+let DEMO=false,REAL=null;
+const dayOff=n=>{const d=new Date(today()+'T12:00:00');d.setDate(d.getDate()+n);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+function demoSeed(){S.days={};const T=today();
+  const counts=[[96,110,200,70,30,150],[70,82,170,52,26,118],[90,104,190,64,23,140],[66,78,160,46,20,108],[88,98,185,60,30,132],[64,70,150,41,26,102],[86,96,180,58,22,128]];
+  const ids=['burger-buns','beef-patties-4-oz','american-cheese','fries','pancake-mix','chicken-tenders'];
+  for(let i=6;i>=1;i--){const d=dayOff(-i),c=counts[6-i];const t=new Date(d+'T22:30:00').toISOString();
+    S.days[d]={counts:Object.fromEntries(ids.map((id,k)=>[id,{n:c[k],t}])),received:i%2?[]:[{item:'burger-buns',qty:48,t:new Date(d+'T09:00:00').toISOString(),ref:'demo'},{item:'beef-patties-4-oz',qty:40,t:new Date(d+'T09:00:00').toISOString(),ref:'demo'}],
+      waste:i===2?[{item:'fries',qty:4,t,why:'Dropped'}]:[],sales:{'classic-burger':14+i,cheeseburger:9+i,'pancake-stack':6,fries:18,'chicken-tenders':7},orders:[],imports:[],closed:true}}
+  const now=Date.now();S.days[T]={counts:{},received:[],waste:[],sales:{'classic-burger':6,cheeseburger:4,fries:7},imports:[],closed:false,
+    orders:[{no:1,kind:'register',lines:[{id:'cheeseburger',name:'Cheeseburger',q:2,priceC:949},{id:'fries',name:'Fries',q:2,priceC:349}],totalC:2835,t:new Date(now-6*60e3).toISOString(),status:'Preparing',who:'Table 4'},
+      {no:2,kind:'register',lines:[{id:'pancake-stack',name:'Pancake stack',q:1,priceC:749},{id:'chicken-tenders',name:'Chicken tenders (4 pc)',q:1,priceC:999}],totalC:1923,t:new Date(now-2*60e3).toISOString(),status:'New',who:'To go'}]};
+  S.priceLog=[{item:'beef-patties-4-oz',old:1.1,new:1.19,day:dayOff(-2),vendor:'Example Foods'}];S.vendorOrder=null;S.cover=1}
+function demoStart(){if(DEMO)return;REAL={S,tab:UI.tab,day:UI.day};S=blank();loadSample();demoSeed();S.store='Demo Diner';
+  S.account={store:'Demo Diner',owner:'Demo',email:'',plan:'kitchen',trialStart:new Date().toISOString(),sent:true,demo:true};DEMO=true;UI.day=today();UI.tab='home';UI.closeOpen=false;scrollTo?.(0,0);render()}
+function demoExit(toTrial){if(!DEMO)return;DEMO=false;S=REAL.S;UI.tab=REAL.tab||'home';UI.day=REAL.day||today();REAL=null;UI.ag=UI.rs=UI.mi=UI.sr=UI.inv=UI.po=null;render();if(toTrial)setTimeout(()=>document.getElementById('trial')?.scrollIntoView?.({behavior:'smooth'}),50)}
+function demoBar(){return DEMO?`<div class="demobar" role="status"><span><b>Demo kitchen.</b> Try anything. Nothing here is saved, and it resets when you leave.</span><span class="row"><button class="pri" data-act="demoTrial">Start free trial</button><button data-act="demoExit">Leave demo</button></span></div>`:''}
+
 /* ---------- review screens for imports ---------- */
 const HOW={saved:'<span class="pill ok">Saved match</span>',exact:'<span class="pill ok">Exact</span>',check:'<span class="pill un">Check this</span>',none:'<span class="pill bad">Not found</span>'};
 const dishOpts=sel=>`<option value="" ${sel===''?'selected':''}>Pick a dish</option><option value="-" ${sel==='-'?'selected':''}>Skip this line</option>`+S.menu.map(m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.name)}</option>`).join('');
@@ -1128,7 +1151,7 @@ const TABS=[['home','Today'],['register','Register'],['kitchen','Kitchen'],['pre
 function render(){
   $('tabs').innerHTML=TABS.filter(([k])=>!S.account||planHas(k)).map(([k,l])=>`<button data-tab="${k}" class="${UI.tab===k?'on':''}">${l}</button>`).join('');
   $('day').value=UI.day;$('storeName').innerHTML=S.store?esc(S.store)+' · '+BRAND:BRAND;
-  if(S.account&&!planHas(UI.tab))UI.tab='home';const v=!S.account?signupView:({home,register,kitchen,prep,count,day,reports,items,menu,data}[UI.tab]||home);$('main').innerHTML=v();if(HF.on)hfTick();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge():'');$('tabs').style.display=S.account?'':'none';if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
+  if(S.account&&!planHas(UI.tab))UI.tab='home';const v=!S.account?signupView:({home,register,kitchen,prep,count,day,reports,items,menu,data}[UI.tab]||home);$('main').innerHTML=demoBar()+v();if(HF.on)hfTick();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge():'');$('tabs').style.display=S.account?'':'none';if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
 }
 function home(){
   if(!S.items.length)return `<div class="hero"><div><p class="kicker">CookAIe</p><h1>Your all-in-one AI food inventory system</h1><p class="mute" style="font-size:18px">Ring up orders by tap or voice, count stock on a count sheet or from photos, log deliveries and waste, and see live stock, food cost and what to order. Works with PAR or on its own. Everything you enter stays saved in this browser.</p>
@@ -1322,6 +1345,9 @@ document.addEventListener('click',async e=>{
   if(a==='refund'){const o=D.orders.find(x=>x.no===+d.no);if(o&&o.status==='Done'&&!o.refunded&&await ask(`Refund order #${o.no}?`,`${moneyC(o.totalC)} comes out of sales. Give the money back on your card reader. The food still counts as used.`)){o.refunded=true;o.refundedAt=new Date().toISOString();log(`Refunded order #${o.no}`);render()}return}
   if(a==='hideNote'){UI.note='';showBanner();return}
   if(a==='signup'){doSignup();return}
+  if(a==='demoStart'){demoStart();return}
+  if(a==='demoExit'){demoExit(false);return}
+  if(a==='demoTrial'){demoExit(true);return}
   if(a==='printOrd'){const o=(dayRec(UI.day).orders||[]).find(x=>x.no===+d.no);printOrder(o,d.k==='receipt'?'receipt':'kitchen');return}
   if(a==='prTest'){printLines(ticketLines({no:1,t:new Date().toISOString(),lines:[{name:'Cheeseburger',q:2,priceC:899},{name:'Fries',q:1,priceC:349,mods:['no salt']}],totalC:2147},'receipt'));return}
   if(a==='prUsb'){usbConnect().then(()=>{toast('USB printer connected.');render()}).catch(e=>{if(e.name!=='NotFoundError')toast(e.message)});return}
