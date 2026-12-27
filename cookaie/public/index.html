@@ -40,7 +40,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 .mark{width:28px;height:28px;border-radius:7px;background:var(--acc);display:grid;place-items:center;flex:none}
 .tabs{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw) 8px;display:flex;gap:4px;overflow-x:auto}
 .tabs button{flex:none;border:0;background:none;border-radius:999px;font-weight:600}
-.tabs button.on{background:var(--acc);color:#fff}
+.tabs button.on{background:var(--acc);color:#fff} @media(max-width:640px){.tabs{flex-wrap:wrap;overflow-x:visible;row-gap:4px}}
 main{max-width:1240px;margin:0 auto;padding:20px max(16px,3vw) 60px}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;font-weight:800}
 h2{font-size:22px;margin:26px 0 10px;line-height:1.2}
@@ -189,12 +189,12 @@ function keepCopy(k,raw){try{localStorage.setItem(k,raw);return true}catch(e){SA
   const old=localStorage.getItem(OLD);
   if(old){try{S=migrate(JSON.parse(old));UI.note='Your data was upgraded to this version. The earlier copy is still kept in this browser.'}catch(e){UI.saveErr='Data from the earlier version could not be read. It is still kept in this browser. Restore a backup to carry on.'}}
 })();
-try{const u=JSON.parse(localStorage.getItem(KEY+'.ui')||localStorage.getItem(OLD+'.ui')||'null');if(u)Object.assign(UI,{tab:u.tab||'home',day:u.day||today()})}catch(e){}
+try{const u=JSON.parse(localStorage.getItem(KEY+'.ui')||localStorage.getItem(OLD+'.ui')||'null');if(u){const fresh=u.at&&Date.now()-u.at<216e5;Object.assign(UI,{tab:u.tab||'home',day:(fresh&&u.day)||today()})}}catch(e){}
 function showBanner(){let b=$('banner');const t=UI.saveErr||UI.note;if(!t){b?.remove();return}if(!b){b=document.createElement('div');b.id='banner';b.setAttribute('role','status');$('main').before(b)}b.className='banner'+(UI.saveErr?' err':'');b.innerHTML=`<span>${esc(t)}</span>${UI.saveErr?'<button data-tab="data">Backups</button>':'<button data-act="hideNote">OK</button>'}`}
 function save(){
   if(typeof DEMO!=='undefined'&&DEMO)return;
   if(SAVE_LOCK)return showBanner();
-  try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(KEY+'.ui',JSON.stringify({tab:UI.tab,day:UI.day}));if(UI.saveErr&&!/could not be read|not letting/.test(UI.saveErr))UI.saveErr='';if(typeof syncSoon==='function')syncSoon()}
+  try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(KEY+'.ui',JSON.stringify({tab:UI.tab,day:UI.day,at:Date.now()}));if(UI.saveErr&&!/could not be read|not letting/.test(UI.saveErr))UI.saveErr='';if(typeof syncSoon==='function')syncSoon()}
   catch(e){const full=e&&(e.name==='QuotaExceededError'||e.name==='NS_ERROR_DOM_QUOTA_REACHED'||e.code===22||e.code===1014);
     UI.saveErr=full?'This browser is out of storage space, so your latest change is not saved. Save a backup under More, then Settings, then free up space.':'This browser did not save your latest change. Save a backup so it is not lost.'}
   showBanner();
@@ -243,7 +243,8 @@ function report(d){
   const lines=S.items.map(it=>lineFor(it,d)),sold=soldMap(d,true);
   const cogs=lines.reduce((a,l)=>a+(l.cost||0),0),salesC=S.menu.reduce((a,m)=>a+num(m.priceC)*num(sold[m.id]),0),sales=salesC/100;
   const waste=lines.reduce((a,l)=>a+l.w*num(l.it.cost),0),unacc=lines.reduce((a,l)=>a+Math.max(0,l.unacc||0)*num(l.it.cost),0);
-  return{lines,cogs,sales,salesC,waste,unacc,fc:sales&&lines.some(l=>l.used!=null)?cogs/sales*100:null,complete:lines.filter(l=>l.used!=null).length};
+  const need=lines.filter(l=>l.ex>0||l.recv>0||l.w>0),partial=need.some(l=>l.used==null);
+  return{lines,cogs,sales,salesC,waste,unacc,partial,fc:sales&&!partial&&lines.some(l=>l.used!=null)?cogs/sales*100:null,complete:lines.filter(l=>l.used!=null).length};
 }
 
 /* ---------- XLSX / CSV ---------- */
@@ -350,7 +351,8 @@ const stemW=w=>w.length<3?w:w.replace(/(ies|ie|es|s)$/,'').replace(/([^aeiou])[y
 function scoreMenu(rest){rest=rest.map(stemW);const joined=rest.join(''),out=[];
   for(const m of S.menu){
     const mt=m.name.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(x=>x&&!/^\d+$/.test(x)&&!['pc','the','of','and'].includes(x)).map(sing).map(stemW);if(!mt.length)continue;
-    const hit=mt.filter(x=>rest.includes(x)).length,mj=mt.join('');
+    const near=(a,b)=>a===b||(a.length>=4&&b.length>=4&&Math.abs(a.length-b.length)<=2&&(a.startsWith(b)||b.startsWith(a)));
+    const hit=mt.filter(x=>rest.some(r=>near(r,x))).length,mj=mt.join('');
     const sc=mj===joined?3:joined.includes(mj)?2:hit?hit/mt.length+hit*0.01:0;
     if(sc>0)out.push({m,sc})}
   return out.sort((a,b)=>b.sc-a.sc)}
@@ -766,7 +768,7 @@ function localLinks(){return `<nav class="small mute" aria-label="CookAIe for yo
 function doSignup(){const store=$('suStore').value.trim(),owner=$('suOwner').value.trim(),email=$('suEmail').value.trim().toLowerCase();
   if(!store||!owner)return toast('Type your restaurant name and your name');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return toast('Type a valid email');
   const plan=PLANS.some(p=>p.k===$('suPlan')?.value)?$('suPlan').value:'crew';
-  S.account={store,owner,email,plan,trialStart:new Date().toISOString(),sent:false,status:'trial'};if(!S.store)S.store=store;log(plan==='free'?`Started the Free plan for ${store}`:`Started the free ${TRIAL_DAYS}-day trial of the ${planOf().name} plan for ${store}`);UI.tab='home';render();sendSignup()}
+  S.account={store,owner,email,plan,trialStart:new Date().toISOString(),sent:false,status:'trial'};if(!S.store)S.store=store;log(plan==='free'?`Started the Free plan for ${store}`:`Started the free ${TRIAL_DAYS}-day trial for ${store}, then the ${(PLANS.find(p=>p.k===plan)||{}).name||'chosen'} plan`);UI.tab='home';render();sendSignup()}
 function trialBadge(){if(S.account?.demo)return '<span class="pill ok">Demo</span>';if(S.account&&subLive())return `<span class="pill ok" title="Your plan">${planOf().name} plan</span>`;if(trialLocked())return '<span class="pill un">Trial ended · Free plan</span>';if(S.account&&planOf().k==='free')return '<span class="pill ok" title="Your plan">Free plan</span>';const n=trialLeft();if(n==null)return'';return n>0?`<span class="pill ${n<=2?'un':'ok'}" title="Free trial: every feature is on"><span class="lg">Free trial · everything on · </span>${n} day${n===1?'':'s'} left</span>`:`<span class="pill un">Trial ended ${trialEnd().toLocaleDateString([], {month:'short',day:'numeric'})}</span>`}
 
 /* ---------- Cookie AI: through CookAIe's own server key, or a store's own Claude API key ---------- */
@@ -1180,9 +1182,10 @@ function priceChanges(V){const out=[];for(const r of V.rows){if(!r.pick||r.pick=
     const changed=!old||Math.abs(nc-old)>=0.01&&Math.abs(nc-old)/old>=0.03;if(!changed)continue;
     const dishes=S.menu.filter(m=>m.recipe.some(x=>x.item===it.id)&&num(m.priceC)).map(m=>{const per=m.recipe.filter(x=>x.item===it.id).reduce((a,x)=>a+num(x.qty),0),pc=plateCost(m),pc2=pc+per*(nc-old),p=m.priceC/100;return{m,before:Math.round((p-pc)/p*1000)/10,after:Math.round((p-pc2)/p*1000)/10}});
     out.push({r,it,old,nc,pct:old?Math.round((nc-old)/old*100):null,dishes})}return out}
+const bigJump=p=>p.pct!=null&&Math.abs(p.pct)>=40,costOn=p=>p.r.setCost===true||(p.r.setCost!==false&&!bigJump(p));
 function priceChangeView(V){const P=priceChanges(V);if(!P.length)return'';
-  return `<div class="note" style="margin-top:10px;color:var(--ink)"><b>${P.filter(p=>p.old).length?'Price changes on this invoice':'New prices from this invoice'}</b><ul style="margin:6px 0">${P.map(p=>{const i=V.rows.indexOf(p.r);return `<li><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" data-invcost="${i}" ${p.r.setCost!==false?'checked':''} style="min-height:0"><span><b>${esc(p.it.name)}</b>: ${p.old?`${money(p.old)} → ${money(p.nc)} per ${esc(p.it.unit||'unit')} (${p.pct>0?'+':''}${p.pct}%)`:`${money(p.nc)} per ${esc(p.it.unit||'unit')}`}${p.dishes.length&&p.old?`<br><span class="small mute">${p.dishes.slice(0,4).map(d=>`${esc(d.m.name)} margin ${d.before}% → ${d.after}%`).join(' · ')}</span>`:''}</span></label></li>`}).join('')}</ul><span class="small mute">Ticked prices update the item's cost when you add the delivery.</span></div>`}
-function applyInvoiceCosts(V){let n=0;for(const p of priceChanges(V)){if(p.r.setCost===false)continue;S.priceLog=S.priceLog||[];S.priceLog.push({item:p.it.id,old:p.old,new:p.nc,day:UI.day,vendor:V.vendor||''});if(S.priceLog.length>300)S.priceLog.shift();p.it.cost=p.nc;n++}if(n)log(`Updated ${n} item cost${n>1?'s':''} from ${V.vendor||'an invoice'}`);return n}
+  return `<div class="note" style="margin-top:10px;color:var(--ink)"><b>${P.filter(p=>p.old).length?'Price changes on this invoice':'New prices from this invoice'}</b><ul style="margin:6px 0">${P.map(p=>{const i=V.rows.indexOf(p.r);return `<li><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" data-invcost="${i}" ${costOn(p)?'checked':''} style="min-height:0"><span><b>${esc(p.it.name)}</b>: ${p.old?`${money(p.old)} → ${money(p.nc)} per ${esc(p.it.unit||'unit')} (${p.pct>0?'+':''}${p.pct}%)`:`${money(p.nc)} per ${esc(p.it.unit||'unit')}`}${bigJump(p)?`<br><span class="small" style="color:var(--bad,#b3261e)">Big change. Check whether the invoice shows a case price or a line total before you tick it.</span>`:''}${p.dishes.length&&p.old?`<br><span class="small mute">${p.dishes.slice(0,4).map(d=>`${esc(d.m.name)} margin ${d.before}% → ${d.after}%`).join(' · ')}</span>`:''}</span></label></li>`}).join('')}</ul><span class="small mute">Ticked prices update the item's cost when you add the delivery.</span></div>`}
+function applyInvoiceCosts(V){let n=0;for(const p of priceChanges(V)){if(!costOn(p))continue;S.priceLog=S.priceLog||[];S.priceLog.push({item:p.it.id,old:p.old,new:p.nc,day:UI.day,vendor:V.vendor||''});if(S.priceLog.length>300)S.priceLog.shift();p.it.cost=p.nc;n++}if(n)log(`Updated ${n} item cost${n>1?'s':''} from ${V.vendor||'an invoice'}`);return n}
 
 // menu profit ranking over the last 7 days
 function menuProfit(d){const days=recentDays(d),sold={};for(const k of days){const s=soldMap(k,true);for(const[id,q]of Object.entries(s))sold[id]=(sold[id]||0)+num(q)}
@@ -1743,9 +1746,12 @@ function nextDelivery(v,now=new Date()){
 function dueLabel(nd){if(!nd)return '';const h=(nd.by-Date.now())/36e5,when=nd.by.toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'});return `<span class="pill ${h<3?'bad':h<24?'un':'ok'}">Order by ${esc(when)}</span>`}
 function guideLines(v){return vendorItems(v).map(it=>{const o=orderFor(it,UI.day),cs=Math.max(1,num(it.caseSize)||1),k=v.id+'|'+it.id,cases=UI.pxCases?.[k]??(o?o.cases:0);return {it,o,cs,cases:num(cases),units:num(cases)*cs,cost:num(cases)*cs*num(it.cost)}})}
 function orderText(v,lines,nd){const st=S.store||'our restaurant';return `Hi ${v.contact||v.name},\n\nPlease send this order for ${st}${nd?` for delivery on ${dParse(nd.day).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}`:''}:\n\n`+lines.filter(l=>l.cases>0).map(l=>`${l.cases} ${l.cases>1?'cases':'case'}  ${l.it.name}${l.it.code?' (#'+l.it.code+')':''}${l.cs>1?`  [${l.cs} ${l.it.unit} per case]`:''}`).join('\n')+`\n\nPlease let me know if anything is short or the price has changed.\n\nThanks,\n${myName()}\n${st}`}
+function noVendorOrder(){const L=S.items.map(it=>({it,o:orderFor(it,UI.day)})).filter(x=>x.o&&x.o.cases>0);if(!L.length)return '';const tot=L.reduce((a,x)=>a+x.o.cost,0);
+  return `<div class="panel"><h2 style="margin-top:0">Suggested order · about ${money(tot)}</h2><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">On hand</th><th class="n">Par</th><th class="n">Order</th><th class="n">Est. cost</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.it.name)}</b></td><td class="n">${fmt(x.o.onHand)}</td><td class="n">${fmt(num(x.it.par))}</td><td class="n">${x.o.cases} case${x.o.cases>1?'s':''}</td><td class="n">${money(x.o.cost)}</td></tr>`).join('')}</tbody></table></div><p class="small mute">Add a vendor below to get an order guide you can change, email and check in when it arrives.</p></div>`}
 function ordersView(){
   const vs=vendors(),un=S.items.filter(it=>!it.vendor||!vendor(it.vendor)),open=pos().filter(p=>p.status==='sent').sort((a,b)=>a.day<b.day?-1:1);
   return `<h1>Orders</h1><p class="mute">Order guides for each vendor, built from your par levels and today's counts. You send each order from your own email.</p>
+  ${!vs.length?noVendorOrder():''}
   ${open.length?`<div class="panel"><h2 style="margin-top:0">Waiting to arrive</h2>${open.map(p=>{const v=vendor(p.vendor);return `<div class="row" style="justify-content:space-between;border-top:1px solid #eef0f4;padding:8px 0"><span><b>${esc(v?.name||'Vendor')}</b> · order ${esc(p.no)} · ${p.lines.length} line${p.lines.length>1?'s':''} · ${usd(p.lines.reduce((a,l)=>a+l.units*l.price,0))}${p.dueDay?` · due ${esc(p.dueDay)}`:''}</span><button class="pri" data-px="recvOpen" data-id="${esc(p.id)}">Check in delivery</button></div>`}).join('')}</div>`:''}
   ${UI.pxRecv?recvPanel():''}
   ${vs.map(v=>{const nd=nextDelivery(v),L=guideLines(v),tot=L.reduce((a,l)=>a+l.cost,0),n=L.filter(l=>l.cases>0).length;return `<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(v.name)}</h2><span class="row">${dueLabel(nd)}<button data-px="vEdit" data-id="${esc(v.id)}">Edit</button></span></div>
@@ -1781,20 +1787,20 @@ function qboRows(r){const A=acct(),rows=[['Bill No','Supplier','Bill Date','Due 
 function salesRows(r){const rows=[['Date','Food sales','Sales tax','Cost of goods used','Food cost %','Waste','Theoretical food cost %']];for(const d of rangeDays(r.from,r.to)){const R=report(d),T=theo([d]);rows.push([d,R.sales.toFixed(2),(R.sales*num(S.tax)/100).toFixed(2),R.cogs.toFixed(2),R.fc==null?'':R.fc.toFixed(1),R.waste.toFixed(2),T.sales?(T.theo/T.sales*100).toFixed(1):''])}return rows}
 
 /* ---------- food cost on paper vs actual, item by item ---------- */
-function theo(days){let sales=0,theoC=0,act=0,actSales=0;const by={};for(const it of S.items)by[it.id]={it,used:0,ex:0,w:0,days:0};
-  for(const d of days){const R=report(d);sales+=R.sales;let full=true;for(const l of R.lines){theoC+=l.ex*num(l.it.cost);const b=by[l.it.id];if(l.used!=null){b.used+=l.used;b.ex+=l.ex;b.w+=l.w;b.days++;act+=l.used*num(l.it.cost)}else full=false}if(full&&R.lines.length)actSales+=R.sales}
+function theo(days){let sales=0,theoC=0,act=0,actSales=0,theoFull=0;const by={};for(const it of S.items)by[it.id]={it,used:0,ex:0,w:0,days:0};
+  for(const d of days){const R=report(d);sales+=R.sales;let dAct=0,dTheo=0,any=false;for(const l of R.lines){const tc=l.ex*num(l.it.cost);theoC+=tc;dTheo+=tc;const b=by[l.it.id];if(l.used!=null){b.used+=l.used;b.ex+=l.ex;b.w+=l.w;b.days++;dAct+=l.used*num(l.it.cost);any=true}}if(any&&!R.partial&&R.sales){act+=dAct;actSales+=R.sales;theoFull+=dTheo}}
   const items=Object.values(by).filter(b=>b.days).map(b=>({...b,gap:b.used-b.ex,gapC:(b.used-b.ex)*num(b.it.cost)})).sort((a,b)=>Math.abs(b.gapC)-Math.abs(a.gapC));
-  return {sales,theo:theoC,act,items}}
-function proReports(){const r=pxRange(),days=rangeDays(r.from,r.to),T=theo(days),tp=T.sales?T.theo/T.sales*100:null,ap=T.sales&&T.act?T.act/T.sales*100:null,bs=billsIn(r);
+  return {sales,theo:theoC,act,actSales,theoFull,items}}
+function proReports(){const r=pxRange(),days=rangeDays(r.from,r.to),T=theo(days),tp=T.sales?T.theo/T.sales*100:null,ap=T.actSales&&T.act?T.act/T.actSales*100:null,tpF=T.actSales?T.theoFull/T.actSales*100:null,bs=billsIn(r);
   return `<div class="panel" style="margin-top:22px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Food cost on paper vs actual</h2><span class="row small"><input type="date" data-pxi="from" value="${r.from}" aria-label="From"> to <input type="date" data-pxi="to" value="${r.to}" aria-label="To"></span></div>
-   <div class="figs" style="margin-top:10px"><div class="fig"><span class="small mute">On paper (recipes × sales)</span><b>${tp==null?'–':tp.toFixed(1)+'%'}</b></div><div class="fig key"><span class="small mute">Actual (counts)</span><b>${ap==null?'–':ap.toFixed(1)+'%'}</b></div><div class="fig"><span class="small mute">Gap</span><b class="${ap!=null&&tp!=null&&ap-tp>1.5?'bad':''}">${ap==null||tp==null?'–':(ap-tp>0?'+':'')+(ap-tp).toFixed(1)+' pts'}</b></div><div class="fig"><span class="small mute">Lost to the gap</span><b>${T.act&&T.theo?usd(Math.max(0,T.act-T.theo)):'–'}</b></div></div>
+   <div class="figs" style="margin-top:10px"><div class="fig"><span class="small mute">On paper (recipes × sales)</span><b>${tp==null?'–':tp.toFixed(1)+'%'}</b></div><div class="fig key"><span class="small mute">Actual (counts)</span><b>${ap==null?'–':ap.toFixed(1)+'%'}</b></div><div class="fig"><span class="small mute">Gap</span><b class="${ap!=null&&tpF!=null&&ap-tpF>1.5?'bad':''}">${ap==null||tpF==null?'–':(ap-tpF>0?'+':'')+(ap-tpF).toFixed(1)+' pts'}</b></div><div class="fig"><span class="small mute">Lost to the gap</span><b>${T.act&&T.theoFull?usd(Math.max(0,T.act-T.theoFull)):'–'}</b></div></div>
    ${T.items.length?`<h3>Biggest item gaps</h3><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">Used</th><th class="n">On paper</th><th class="n">Waste logged</th><th class="n">Gap</th><th class="n">Gap $</th></tr></thead><tbody>${T.items.slice(0,10).map(b=>`<tr><td><b>${esc(b.it.name)}</b> <span class="small mute">${esc(b.it.unit)}</span></td><td class="n">${fmt(b.used)}</td><td class="n">${fmt(b.ex)}</td><td class="n">${fmt(b.w)}</td><td class="n ${Math.abs(b.gap-b.w)>=0.5?'bad':''}">${b.gap>0?'+':''}${fmt(b.gap)}</td><td class="n">${usd(b.gapC)}</td></tr>`).join('')}</tbody></table></div><p class="small mute">On paper = dishes sold × recipe amounts. A gap bigger than logged waste usually means portions, unrung food or theft. Items show once they have two counts in the range.</p>`:'<p class="small mute">Count at least twice in this range to compare.</p>'}
   </div>
   <div class="panel"><h2 style="margin-top:0">For your bookkeeper</h2><p class="small mute">${bs.length} delivery bill${bs.length===1?'':'s'} in this range, ${usd(bs.reduce((a,b)=>a+b.total,0))}. Bills come from invoices you read and deliveries you check in.</p>
    <div class="row"><button data-px="exIIF">QuickBooks Desktop (.iif)</button><button data-px="exQBO">QuickBooks Online bills (.csv)</button><button data-px="exXero">Xero bills (.csv)</button><button data-px="exSales">Daily sales and food cost (.csv)</button></div>
    <details style="margin-top:10px"><summary class="small">Account names and bookkeeper email</summary><div class="grid2" style="margin-top:8px"><label class="small">QuickBooks payable account<input data-pxi="acct" data-k="ap" value="${esc(acct().ap)}"></label><label class="small">QuickBooks cost account<input data-pxi="acct" data-k="cogs" value="${esc(acct().cogs)}"></label><label class="small">Xero account code<input data-pxi="acct" data-k="xero" value="${esc(acct().xero)}"></label><label class="small">Xero tax type<input data-pxi="acct" data-k="tax" value="${esc(acct().tax)}"></label><label class="small">Bills due after (days)<input type="number" min="0" data-pxi="acct" data-k="terms" value="${esc(acct().terms||14)}"></label><label class="small">Bookkeeper's email<input type="email" data-pxi="acct" data-k="email" value="${esc(acct().email||'')}"></label></div></details>
    <div class="row" style="margin-top:10px"><button class="pri" data-px="bkMail">Email my bookkeeper the week</button></div><p class="small mute">Opens an email from your own account with the week's numbers. Attach the files you saved above.</p></div>`}
-function bkText(r){const T=theo(rangeDays(r.from,r.to)),bs=billsIn(r),byV={};for(const b of bs)byV[b.vendor]=(byV[b.vendor]||0)+b.total;const ap=T.sales&&T.act?T.act/T.sales*100:null,tp=T.sales?T.theo/T.sales*100:null;
+function bkText(r){const T=theo(rangeDays(r.from,r.to)),bs=billsIn(r),byV={};for(const b of bs)byV[b.vendor]=(byV[b.vendor]||0)+b.total;const ap=T.actSales&&T.act?T.act/T.actSales*100:null,tp=T.sales?T.theo/T.sales*100:null;
   return `Hi,\n\nHere are ${S.store||'our'} numbers for ${r.from} to ${r.to}, from CookAIe.\n\nFood sales: ${usd(T.sales)}\nCost of goods used (from counts): ${usd(T.act)}\nFood cost: ${ap==null?'not enough counts':ap.toFixed(1)+'%'} (on paper ${tp==null?'n/a':tp.toFixed(1)+'%'})\n\nDelivery bills: ${bs.length}, ${usd(bs.reduce((a,b)=>a+b.total,0))}\n${Object.entries(byV).map(([v,t])=>`  ${v}: ${usd(t)}`).join('\n')}\n\nI've attached the bill import file and the daily sales file.\n\nThanks,\n${myName()}`}
 
 /* ---------- transfers between stores (Group, and during the trial) ---------- */
@@ -2084,7 +2090,7 @@ function letter(r){const days=rangeDays(r.from,r.to),T=theo(days),found=[],leaks
   for(const b of T.items)if(b.gapC>1)leaks.push({c:b.gapC,t:`${b.it.name}: ${fmt(b.gap)} ${b.it.unit} more used than your recipes and waste explain (${usd(b.gapC)})`,act:`Check portions of ${b.it.name} on the line and count it again tomorrow.`});
   for(const b of T.items){const w=b.w*num(b.it.cost);if(w>1)leaks.push({c:w,t:`${b.it.name}: ${fmt(b.w)} ${b.it.unit} logged as waste (${usd(w)})`,act:`Lower the par for ${b.it.name} or prep it in smaller batches.`})}
   for(const c of up)if(c.cost>1)leaks.push({c:c.cost,t:`${c.name} went up ${c.pct.toFixed(0)}% at ${c.vendor} (${usd(c.cost)} so far)`,act:`Send ${c.vendor} the price sheet for ${c.name}, or get a quote from another vendor.`});
-  leaks.sort((a,b)=>b.c-a.c);const top=leaks.slice(0,3),fc=T.sales?{paper:T.theo/T.sales*100,act:T.act?T.act/T.sales*100:null}:null;
+  leaks.sort((a,b)=>b.c-a.c);const top=leaks.slice(0,3),fc=T.sales?{paper:T.theo/T.sales*100,act:T.act&&T.actSales?T.act/T.actSales*100:null}:null;
   return {r,found,foundC:found.reduce((a,f)=>a+f.c,0),top,action:top[0]?.act||'Count every item on Monday and Thursday, so next week\'s letter can show where money goes.',fc,sales:T.sales}}
 function letterText(L){const s=[`${S.store||'Your restaurant'}: money letter for ${L.r.from} to ${L.r.to}`,''];
   s.push(L.found.length?`Found: ${usd(L.foundC)}`:'Found: nothing flagged this week');for(const f of L.found)s.push(`- ${f.t}`);s.push('');
@@ -2508,7 +2514,7 @@ function day(){
 function reports(){
   if(!S.items.length)return emptyItems();
   const R=report(UI.day);
-  return `<h1>Food cost ${R.fc==null?'needs more data':R.fc.toFixed(1)+'%'}</h1><p class="mute">${esc(UI.day)} · usage for ${R.complete} of ${S.items.length} items (each needs a count today and an earlier one)</p>
+  return `<h1>Food cost ${R.fc==null?(R.partial&&R.complete?'needs a full count':'needs more data'):R.fc.toFixed(1)+'%'}</h1><p class="mute">${esc(UI.day)} · usage for ${R.complete} of ${S.items.length} items (each needs a count today and an earlier one)</p>
    <div class="figs"><div class="fig key"><span class="small mute">Food cost</span><b>${R.fc==null?'–':R.fc.toFixed(1)+'%'}</b></div><div class="fig"><span class="small mute">Cost of goods used</span><b>${money(R.cogs)}</b></div><div class="fig"><span class="small mute">Food sales</span><b>${money(R.sales)}</b></div><div class="fig"><span class="small mute">Waste</span><b>${money(R.waste)}</b></div><div class="fig"><span class="small mute">Unaccounted</span><b class="${R.unacc>0.005?'bad':''}">${money(R.unacc)}</b></div></div>
    ${flagsPanel()}<h2>Usage and variance</h2><div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">Start</th><th class="n">Received</th><th class="n">End</th><th class="n">Used</th><th class="n">Expected</th><th class="n">Waste</th><th class="n">Unaccounted</th><th class="n">Cost used</th></tr></thead><tbody>${R.lines.map(l=>`<tr><td><b>${esc(l.it.name)}</b> <span class="small mute">${esc(l.it.unit)}</span></td><td class="n">${l.prev?fmt(l.prev.n):'–'}</td><td class="n">${fmt(l.recv)}</td><td class="n">${l.end!=null?fmt(l.end):'–'}</td><td class="n">${l.used!=null?fmt(l.used):'–'}</td><td class="n">${fmt(l.ex)}</td><td class="n">${fmt(l.w)}</td><td class="n ${l.unacc!=null&&Math.abs(l.unacc)>=0.5?'bad':''}">${l.unacc!=null?(l.unacc>0?'+':'')+fmt(l.unacc):'–'}</td><td class="n">${l.cost!=null?money(l.cost):'–'}</td></tr>`).join('')}</tbody></table></div>
    <p class="small mute">Used = start + received − end. Expected = dishes sold × recipe amounts. Unaccounted = used − expected − waste.</p>
