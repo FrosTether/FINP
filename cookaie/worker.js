@@ -9,6 +9,7 @@ import { SQUARE_SCHEMA, squareApi, squareCallback, squareWebhook } from "./squar
 import { SYNC_SCHEMA, syncApi } from "./sync.js";
 import { AI_SCHEMA, aiApi } from "./aiproxy.js";
 import { PUSH_SCHEMA, pushApi, pushCron } from "./push.js";
+import { ensureStripe, stripeEvent, stripeKey, stripeIsLive, planFromLookup, stripeSetupAt } from "./stripesetup.js";
 const TRIAL_DAYS = 7;
 const SCHEMA = `CREATE TABLE IF NOT EXISTS signups (
   id TEXT PRIMARY KEY, store TEXT NOT NULL, owner TEXT NOT NULL, email TEXT NOT NULL,
@@ -45,7 +46,7 @@ async function stripe(env, method, path, params) {
   const body = params ? new URLSearchParams(params).toString() : undefined;
   const r = await fetch("https://api.stripe.com/v1/" + path, {
     method, body,
-    headers: { authorization: "Bearer " + env.STRIPE_SECRET_KEY, ...(body ? { "content-type": "application/x-www-form-urlencoded" } : {}) },
+    headers: { authorization: "Bearer " + stripeKey(env), ...(body ? { "content-type": "application/x-www-form-urlencoded" } : {}) },
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j?.error?.message || "Stripe error " + r.status);
@@ -80,14 +81,14 @@ async function applySubscription(env, sub, ctx) {
   if (!id) return;
   const before = await env.DB.prepare("SELECT store, owner, email, stripe_sub, sub_status FROM signups WHERE id = ?").bind(id).first();
   const item = sub.items?.data?.[0];
-  const plan = planForPrice(env, item?.price?.id);
+  const plan = planFromLookup(item?.price)?.plan || planForPrice(env, item?.price?.id);
   const live = ["active", "trialing", "past_due"].includes(sub.status);
   await env.DB.prepare("UPDATE signups SET stripe_customer = ?, stripe_sub = ?, sub_status = ?, plan = COALESCE(?, plan), quantity = ?, status = ?, billing_updated = ?, bill_interval = ? WHERE id = ?")
-    .bind(typeof sub.customer === "string" ? sub.customer : sub.customer?.id, sub.id, sub.status, live ? plan : "free", item?.quantity || 1, live ? "subscribed" : "ended", new Date().toISOString(), intervalForPrice(env, item?.price?.id), id).run();
+    .bind(typeof sub.customer === "string" ? sub.customer : sub.customer?.id, sub.id, sub.status, live ? plan : "free", item?.quantity || 1, live ? "subscribed" : "ended", new Date().toISOString(), planFromLookup(item?.price)?.interval || item?.price?.recurring?.interval || intervalForPrice(env, item?.price?.id), id).run();
   if (before && before.sub_status !== sub.status) {
     const what = !before.stripe_sub || before.stripe_sub !== sub.id ? "added a card for" : sub.status === "active" ? "is now paying for" : ["canceled", "unpaid", "incomplete_expired"].includes(sub.status) ? "ended" : sub.status === "past_due" ? "missed a payment on" : null;
     if (what) {
-      const per = intervalForPrice(env, item?.price?.id) === "year" ? "yearly" : "monthly";
+      const per = (planFromLookup(item?.price)?.interval || item?.price?.recurring?.interval || intervalForPrice(env, item?.price?.id)) === "year" ? "yearly" : "monthly";
       const p = ownerAlert(env, `CookAIe: ${before.store} ${what} ${PLAN_NAME(plan)} (${per})`, [`${before.store} ${what} the ${PLAN_NAME(plan)} plan, billed ${per}.`, `Owner: ${before.owner} <${before.email}>`, `Stripe status: ${sub.status}${(item?.quantity || 1) > 1 ? ", " + item.quantity + " stores" : ""}`]);
       if (ctx) ctx.waitUntil(p); else await p;
     }
@@ -95,7 +96,7 @@ async function applySubscription(env, sub, ctx) {
 }
 
 async function billingStatus(env, row) {
-  return { id: row.id, plan: row.plan || null, subStatus: row.sub_status || null, quantity: row.quantity || null, interval: row.bill_interval || null, trialStart: row.trial_start, trialEnd: row.trial_end, billing: !!row.stripe_customer, billingReady: !!env.STRIPE_SECRET_KEY };
+  return { id: row.id, plan: row.plan || null, subStatus: row.sub_status || null, quantity: row.quantity || null, interval: row.bill_interval || null, trialStart: row.trial_start, trialEnd: row.trial_end, billing: !!row.stripe_customer, billingReady: !!stripeKey(env) };
 }
 
 export default {
@@ -108,9 +109,11 @@ export default {
     if (url.pathname === "/api/stripe-webhook") {
       if (request.method !== "POST") return json({ error: "Use POST" }, 405);
       const body = await request.text();
-      if (!(await verifyStripe(env, body, request.headers.get("stripe-signature")))) return json({ error: "Bad signature" }, 400);
+      // a valid signature, or the same event read back from Stripe with our own key (so a live endpoint needs no pasted signing secret)
+      const ev = await stripeEvent(env, stripe, verifyStripe, body, request.headers.get("stripe-signature"));
+      if (!ev) return json({ error: "Bad signature" }, 400);
       await ensureSchema(env.DB);
-      const ev = JSON.parse(body), o = ev.data?.object || {};
+      const o = ev.data?.object || {};
       if (ev.type === "checkout.session.completed" && o.mode === "subscription" && o.subscription) {
         await applySubscription(env, await stripe(env, "GET", "subscriptions/" + encodeURIComponent(o.subscription)), ctx);
       } else if (ev.type?.startsWith("customer.subscription.")) {
@@ -134,6 +137,20 @@ export default {
       const r = t ? await env.DB.prepare("UPDATE news SET unsubscribed = ? WHERE token = ? AND unsubscribed IS NULL").bind(new Date().toISOString(), t).run() : null;
       const msg = t ? "You're unsubscribed from CookAIe news and deals. You won't get more of these emails." : "That unsubscribe link is missing its code.";
       return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unsubscribed · CookAIe</title><body style="font-family:system-ui,sans-serif;max-width:520px;margin:60px auto;padding:0 20px;line-height:1.5"><h1 style="font-size:24px">CookAIe</h1><p>${msg}</p><p><a href="/">Back to CookAIe</a></p></body>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+    // Stripe self-setup status: finds or makes the plans, offers, portal and webhook for the key's mode
+    if (url.pathname === "/api/stripe-setup" && request.method === "GET") {
+      if (!stripeKey(env)) return json({ ready: false, error: "No Stripe key" });
+      await ensureSchema(env.DB);
+      const mode = stripeIsLive(env) ? "live" : "test";
+      const fresh = url.searchParams.get("fresh") === "1" && Date.now() - (stripeSetupAt[mode] || 0) > 60000;
+      if (fresh) stripeSetupAt[mode] = Date.now();
+      try {
+        const c = await ensureStripe(env, stripe, fresh);
+        return json({ mode: c.mode, ready: c.ready, plans: Object.values(c.prices).reduce((n, x) => n + Object.keys(x).length, 0), portal: c.portal ? "own" : "default", webhook: !!c.webhook, at: c.at, steps: c.steps });
+      } catch (e) {
+        return json({ mode, ready: false, error: String(e.message || e).slice(0, 200) }, 502);
+      }
     }
     if (url.pathname.startsWith("/api/")) {
       if (request.method !== "POST") return json({ error: "Use POST" }, 405);
@@ -194,11 +211,13 @@ export default {
         return json({ ...(await billingStatus(env, { ...row, plan })) });
       }
 
-      if (!env.STRIPE_SECRET_KEY) return json({ error: "Billing is not set up yet" }, 503);
+      if (!stripeKey(env)) return json({ error: "Billing is not set up yet" }, 503);
 
       if (url.pathname === "/api/checkout") {
         const interval = b.interval === "year" ? "year" : "month";
-        const plan = ["crew", "kitchen", "group"].includes(b.plan) ? b.plan : null, price = plan && priceFor(env, plan, interval);
+        const cfg = await ensureStripe(env, stripe).catch(e => ({ err: e.message }));
+        if (cfg.err) return json({ error: "Billing setup: " + cfg.err }, 502);
+        const plan = ["crew", "kitchen", "group"].includes(b.plan) ? b.plan : null, price = plan && (cfg.prices?.[plan]?.[interval] || (cfg.mode === "test" ? priceFor(env, plan, interval) : null));
         if (!price) return json({ error: "This plan is not set up for billing yet" }, 400);
         if (row.stripe_sub && ["active", "trialing", "past_due"].includes(row.sub_status)) return json({ error: "You already have a plan. Use Manage billing to change it." }, 409);
         const min = plan === "group" ? 3 : 1, qty = Math.max(min, Math.min(200, parseInt(b.locations, 10) || min));
@@ -210,19 +229,25 @@ export default {
           success_url: base + "?billing=done", cancel_url: base + "?billing=cancel",
         };
         // Launch offer: 50% off the first 3 months on monthly plans, applied for them. Stripe won't take a typed code too.
-        if (launchOn(env) && interval === "month") p["discounts[0][coupon]"] = env.STRIPE_LAUNCH_COUPON; else p.allow_promotion_codes = "true";
+        if (launchOn(env) && interval === "month") p["discounts[0][coupon]"] = env.STRIPE_LAUNCH_COUPON || "LAUNCH50"; else p.allow_promotion_codes = "true";
         if (row.stripe_customer) p.customer = row.stripe_customer; else p.customer_email = row.email;
         // the first charge waits for the end of the free trial; Stripe needs at least 2 days left to set one
         const trialEnd = Math.floor(Date.parse(row.trial_end) / 1000);
         if (trialEnd - Date.now() / 1000 > 2 * 86400 + 600) p["subscription_data[trial_end]"] = String(trialEnd);
-        const s = await stripe(env, "POST", "checkout/sessions", p).catch(e => ({ err: e.message }));
+        let s = await stripe(env, "POST", "checkout/sessions", p).catch(e => ({ err: e.message }));
+        // a customer saved in test mode doesn't exist in live mode: start fresh with their email
+        if (s.err && p.customer && /No such customer/i.test(s.err)) {
+          delete p.customer; p.customer_email = row.email;
+          s = await stripe(env, "POST", "checkout/sessions", p).catch(e => ({ err: e.message }));
+        }
         if (s.err) return json({ error: "Stripe said: " + s.err }, 502);
         return json({ url: s.url });
       }
 
       if (url.pathname === "/api/portal") {
         if (!row.stripe_customer) return json({ error: "No billing on this account yet" }, 400);
-        const s = await stripe(env, "POST", "billing_portal/sessions", { customer: row.stripe_customer, return_url: url.origin + "/?billing=back" }).catch(e => ({ err: e.message }));
+        const cfg = await ensureStripe(env, stripe).catch(() => ({}));
+        const s = await stripe(env, "POST", "billing_portal/sessions", { customer: row.stripe_customer, return_url: url.origin + "/?billing=back", ...(cfg.portal ? { configuration: cfg.portal } : {}) }).catch(e => ({ err: e.message }));
         if (s.err) return json({ error: "Stripe said: " + s.err }, 502);
         return json({ url: s.url });
       }
