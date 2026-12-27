@@ -56,7 +56,7 @@ export async function aiApi(env, op, b) {
   const info = planInfo(row);
   const req = b.req && typeof b.req === "object" ? b.req : null, agent = Array.isArray(req?.tools) && req.tools.length > 0;
   if (!info.ok || !AI_PLANS.includes(info.plan)) return json({ error: "Cookie AI is on the Crew, Kitchen and Group plans. Your plan or trial has ended.", code: "plan" }, 402);
-  if (agent && !AGENT_PLANS.includes(info.plan)) return json({ error: "Dinosaur is on the Kitchen and Group plans.", code: "plan" }, 402);
+  if (agent && !AGENT_PLANS.includes(info.plan)) return json({ error: "SuFiDo is on the Kitchen and Group plans.", code: "plan" }, 402);
   const size = JSON.stringify(req || {}).length;
   if (size > 6e6) return json({ error: "That was too much to send at once. Try a smaller photo.", code: "size" }, 413);
   const u = await used(env, row.id), cap = storeCap(env, info), allCap = Number(env.AI_MONTH_CAP_USD) || 100;

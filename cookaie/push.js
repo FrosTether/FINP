@@ -9,7 +9,7 @@ export const PUSH_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS push_rate (signup_id TEXT NOT NULL, hour TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (signup_id, hour))",
 ];
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-const KINDS = ["close", "spike", "waste", "price", "missed", "test"];
+const KINDS = ["close", "spike", "waste", "price", "missed", "temp", "test"];
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 export async function vapidKeys(env) {
