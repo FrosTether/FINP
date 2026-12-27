@@ -4,8 +4,8 @@ export const stripeKey = (env) => env.STRIPE_MODE === "live" && (env.STRIPE_LIVE
 export const stripeIsLive = (env) => /^(sk|rk)_live_/.test(stripeKey(env) || "");
 const PLAN_DEFS = {
   crew: { name: "CookAIe Crew", description: "Up to 5 users and phones with shared live data, crew scheduling, register, kitchen screen, Square connection and Cookie AI. Per location.", month: 5900, year: 59000 },
-  kitchen: { name: "CookAIe Kitchen", description: "Dinosaur AI action model, unlimited users and phones, shared live data and crew scheduling. Per location.", month: 14900, year: 149000 },
-  group: { name: "CookAIe Group", description: "Everything in Kitchen for 3 or more stores, with Dinosaur in every store and an all-stores roll-up. Per location.", month: 12900, year: 129000 }
+  kitchen: { name: "CookAIe Kitchen", description: "SuFiDo AI action model, unlimited users and phones, shared live data and crew scheduling. Per location.", month: 14900, year: 149000 },
+  group: { name: "CookAIe Group", description: "Everything in Kitchen for 3 or more stores, with SuFiDo in every store and an all-stores roll-up. Per location.", month: 12900, year: 129000 }
 };
 const WEBHOOK_EVENTS = ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"];
 const WEBHOOK_HOSTS = ["cook.finux.tech", "cookaie.finux.tech", "cookaie.voluntaryistj.workers.dev"];
@@ -40,6 +40,12 @@ export async function ensureStripe(env, stripe, fresh = false) {
   for (const [plan, d] of Object.entries(PLAN_DEFS)) {
     cfg.prices[plan] = {};
     let prod = products.find((x) => x.metadata?.plan === plan && x.name === d.name);
+    // keep the product's description in step with the plan (it shows on Stripe's checkout and portal)
+    const pobj = prod || products.find((x) => x.id === byLookup[lookupFor(plan, "month")]?.product);
+    if (pobj && pobj.description !== d.description) {
+      await S("POST", "products/" + pobj.id, { description: d.description });
+      cfg.steps.push("updated description " + plan);
+    }
     for (const iv of ["month", "year"]) {
       const key = lookupFor(plan, iv);
       let price = byLookup[key];
