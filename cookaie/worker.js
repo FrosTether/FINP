@@ -6,7 +6,8 @@
 // Read sign-ups with:
 //   npx wrangler d1 execute cookaie-db --remote --command "select * from signups order by created desc"
 import { SQUARE_SCHEMA, squareApi, squareCallback, squareWebhook } from "./square.js";
-import { SYNC_SCHEMA, syncApi } from "./sync.js";
+import { SYNC_SCHEMA, syncApi, deviceFor } from "./sync.js";
+import { SENSOR_SCHEMA, sensorReading, sensorApi } from "./sensor.js";
 import { AI_SCHEMA, aiApi } from "./aiproxy.js";
 import { PUSH_SCHEMA, pushApi, pushCron } from "./push.js";
 import { ensureStripe, stripeEvent, stripeKey, stripeIsLive, planFromLookup, stripeSetupAt } from "./stripesetup.js";
@@ -30,6 +31,7 @@ async function ensureSchema(db) {
   for (const q of SYNC_SCHEMA) await db.exec(q.replace(/\n\s*/g, " "));
   for (const q of AI_SCHEMA) await db.exec(q);
   for (const q of PUSH_SCHEMA) await db.exec(q);
+  for (const q of SENSOR_SCHEMA) await db.exec(q);
   await db.exec("CREATE TABLE IF NOT EXISTS owner_alerts (at TEXT NOT NULL, subject TEXT, error TEXT)");
   await db.exec("CREATE TABLE IF NOT EXISTS news (email TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created TEXT NOT NULL, ip_hash TEXT, source TEXT, unsubscribed TEXT)");
   schemaReady = true;
@@ -152,6 +154,11 @@ export default {
         return json({ mode, ready: false, error: String(e.message || e).slice(0, 200) }, 502);
       }
     }
+    // temperature sensors post here from anywhere, with their own key
+    if (url.pathname === "/api/sensor/reading") {
+      await ensureSchema(env.DB);
+      return sensorReading(env, request, url);
+    }
     if (url.pathname.startsWith("/api/")) {
       if (request.method !== "POST") return json({ error: "Use POST" }, 405);
       // same-site only: the app posts from its own page
@@ -163,6 +170,13 @@ export default {
       if (url.pathname.startsWith("/api/sync/")) return syncApi(env, request, url.pathname.slice(10), b);
       if (url.pathname.startsWith("/api/ai/")) return aiApi(env, url.pathname.slice(8), b);
       if (url.pathname.startsWith("/api/push/")) return pushApi(env, url.pathname.slice(10), b);
+      if (url.pathname.startsWith("/api/sensor/")) {
+        let acc = null;
+        if (b.token) { const dv = await deviceFor(env, b.token); if (dv) acc = { row: dv.row, slot: dv.d.slot, member: dv.d.role !== "owner" }; }
+        if (!acc && b.id) { const r = await env.DB.prepare("SELECT * FROM signups WHERE id = ?").bind(clean(b.id, 40)).first(); if (r) acc = { row: r, slot: "main", member: false }; }
+        if (!acc) return json({ error: "Sign in to your store on this phone first." }, 401);
+        return sensorApi(env, url.pathname.slice(12), b, acc);
+      }
       if (url.pathname === "/api/news") {
         const email = clean(b.email, 120).toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Type a full email address." }, 400);

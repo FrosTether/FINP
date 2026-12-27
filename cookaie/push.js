@@ -36,7 +36,7 @@ export async function pushTo(env, endpoint) {
     return r.status;
   } catch { return 0; }
 }
-async function queue(env, endpoint, title, body, tag) {
+export async function queue(env, endpoint, title, body, tag) {
   await env.DB.prepare("INSERT INTO push_msgs (endpoint, title, body, tag, created) VALUES (?, ?, ?, ?, ?)").bind(endpoint, title, body, tag, new Date().toISOString()).run();
   return pushTo(env, endpoint);
 }
