@@ -159,6 +159,8 @@ class ReviewedMenuTest(unittest.TestCase):
             "1,Burger,,5.99,true,false\n", "1,Burger,,100001,true,false\n",
             "0,Burger,,599,true,false\n", "1,Burger,|burger,599,true,false\n",
             "1,<script>,,599,true,false\n", "1,Burger,,599,true,false,extra\n",
+            "1, Burger,,599,true,false\n", "1,Burger ,,599,true,false\n",
+            "1,.Burger,,599,true,false\n", "1,Burger, alias,599,true,false\n",
             "1,Burger,,599,true,false\n1,Burger,,123,true,true\n", ""
         ]
         for row in rows:
@@ -167,6 +169,14 @@ class ReviewedMenuTest(unittest.TestCase):
         many = HEAD + "".join("%d,Item %d,,100,true,false\n" % (n,n) for n in range(1,102))
         with self.assertRaises(edge.EdgeError):
             edge.reviewed_menu(self.snapshot(), many, "Store 1", NOW)
+
+    def test_cookie_text_and_request_limits(self):
+        long_aliases = "|".join("Alias %02d " % n + "X"*69 for n in range(12))
+        rows = "".join("%d,Item %d,%s,100,true,false\n" % (n,n,long_aliases) for n in range(1,101))
+        with self.assertRaisesRegex(edge.EdgeError, "Cookie import size limit"):
+            edge.reviewed_menu(self.snapshot(), HEAD + rows, "Store 1", NOW)
+        with self.assertRaises(edge.EdgeError):
+            edge.reviewed_menu(self.snapshot(), HEAD + "1,Burger,,599,true,false\n", "Store 1 ", NOW)
 
     def test_stale_unknown_and_wrong_network_export(self):
         invalid = [
