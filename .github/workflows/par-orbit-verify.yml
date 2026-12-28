@@ -1,0 +1,20 @@
+name: PAR Orbit read-only edge
+on:
+  pull_request:
+    paths:
+      - 'integrations/par_orbit/**'
+      - '.github/workflows/par-orbit-verify.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Test documented read-only contract and owner menu export
+        working-directory: integrations/par_orbit
+        run: python3 -B -m unittest -v test_finp_orbit.py
+      - name: Check CLI help
+        working-directory: integrations/par_orbit
+        run: python3 -B finp_orbit.py --help
