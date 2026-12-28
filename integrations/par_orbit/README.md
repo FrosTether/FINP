@@ -84,8 +84,10 @@ Use actual PAR catalog IDs, prices in whole USD cents, plus explicit
 unknown modifier flag is false. If the item cannot be safely represented
 (e.g. variable price or mandatory modifiers), keep it inactive or flag
 required modifiers for staff review. Aliases are optional, separated by
-`|`; 100 items maximum, 12 aliases per item, conservative ASCII item names
-(length 1–80). Take a fresh snapshot and run:
+`|`; 100 items maximum, 12 aliases per item, conservative ASCII item names and aliases (length 1–80,
+first character a letter/digit, with no leading or trailing whitespace). The
+normalized file and its upload envelope are bounded to Cookie\x27s 65,000-character
+editor and 65,536-byte request limits. Take a fresh snapshot and run:
 
 ```sh
 python3 integrations/par_orbit/finp_orbit.py cookie-menu \
@@ -100,6 +102,8 @@ the adapter refuses to export; register response variants need verification
 before adding support. It forces explicitly unavailable reviewed items inactive.
 It does not assume that all other items are available. Manual review supplies
 all catalog/price/modifier values and is not equivalent to automatic sync.
+This does not cryptographically verify reviewed IDs/prices against raw Settings;
+only the recognized unavailable-ID list is checked automatically.
 
 The normalized file is the exact Cookie FINP owner-import structure:
 
