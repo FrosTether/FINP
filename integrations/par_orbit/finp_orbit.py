@@ -20,13 +20,15 @@ from urllib.parse import urlsplit
 MAX_BODY = 1024 * 1024
 MAX_SNAPSHOT = 8 * MAX_BODY
 MAX_CSV = 128 * 1024
+COOKIE_TEXT_LIMIT = 65000
+COOKIE_REQUEST_LIMIT = 65536
 SETTINGS = ("Items", "Menus", "PriceChanges", "ModifierGroups", "Options")
 HEALTH = "/v1/Health"
 AUTH = "/v1/Ping/testauth"
 AVAILABILITY = "/register/v1/ItemAvailability"
 UNAVAILABLE = "/register/v1/ItemAvailability/unavailable"
 ID = re.compile(r"[A-Za-z0-9_.:-]{1,100}", re.ASCII)
-NAME = re.compile(r"[A-Za-z0-9 .'\x26-]{1,80}", re.ASCII)
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .'\x26-]{0,79}", re.ASCII)
 V4_RANGES = tuple(ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 V6_RANGE = ipaddress.ip_network("fc00::/7")
@@ -223,6 +225,10 @@ def flag(value):
     raise EdgeError("active and requiresModifiers must explicitly be true or false.")
 
 
+def safe_label(value):
+    return isinstance(value, str) and NAME.fullmatch(value) is not None and value == value.strip()
+
+
 def reviewed_menu(snapshot, manifest_text, location_name, now=None):
     """Use manager-reviewed rows; never infer undocumented item/price/modifier fields."""
     if not isinstance(snapshot, dict) or snapshot.get("schema") != SCHEMA:
@@ -230,7 +236,7 @@ def reviewed_menu(snapshot, manifest_text, location_name, now=None):
     loc = snapshot.get("locationId")
     if not isinstance(loc, str) or not ID.fullmatch(loc):
         raise EdgeError("Invalid location in snapshot.")
-    if not isinstance(location_name, str) or not NAME.fullmatch(location_name) or not location_name.strip():
+    if not safe_label(location_name):
         raise EdgeError("Invalid location name.")
     try:
         captured = datetime.fromisoformat(snapshot["capturedAt"])
@@ -265,7 +271,7 @@ def reviewed_menu(snapshot, manifest_text, location_name, now=None):
             ids.add(sku)
             name = row["name"]
             aliases = row["aliases"].split("|") if row["aliases"] else []
-            if len(aliases) > 12 or any(not NAME.fullmatch(v) or not v.strip() for v in [name, *aliases]):
+            if len(aliases) > 12 or any(not safe_label(v) for v in [name, *aliases]):
                 raise EdgeError("Invalid item name or alias list.")
             cents = row["priceCents"]
             if not re.fullmatch(r"(?:0|[1-9][0-9]{0,5})", cents) or int(cents) > 100000:
@@ -281,7 +287,13 @@ def reviewed_menu(snapshot, manifest_text, location_name, now=None):
     if not items:
         raise EdgeError("No reviewed menu items.")
     # Deliberately exclude raw settings, token, address, and status data.
-    return {"locationId": loc, "locationName": location_name, "items": items}, disabled
+    menu = {"locationId": loc, "locationName": location_name, "items": items}
+    pretty = (json.dumps(menu, ensure_ascii=True, indent=2) + "\n").encode()
+    request = json.dumps({"menu": menu, "expectedRevision": "0" * 36},
+                         ensure_ascii=True, separators=(",", ":")).encode()
+    if len(pretty) > COOKIE_TEXT_LIMIT or len(request) > COOKIE_REQUEST_LIMIT:
+        raise EdgeError("Reviewed menu exceeds Cookie import size limit; narrow the reviewed menu.")
+    return menu, disabled
 
 
 def main(argv=None):
@@ -325,7 +337,7 @@ def main(argv=None):
             except UnicodeError:
                 raise EdgeError("CSV must be UTF-8.") from None
             menu, disabled = reviewed_menu(snapshot, csv_text, opts.location_name)
-            write_json(opts.output, menu, MAX_CSV)
+            write_json(opts.output, menu, COOKIE_TEXT_LIMIT)
             print("Cookie owner-import menu saved. %d reviewed item(s) marked unavailable by POS snapshot." % disabled)
         return 0
     except EdgeError as error:
