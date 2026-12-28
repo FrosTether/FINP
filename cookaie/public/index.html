@@ -219,7 +219,7 @@ const recipeQty=(dishId,itemId)=>{const m=S.menu.find(x=>x.id===dishId);return m
 // revenue:true leaves out refunded orders (the food was still used, so usage keeps them).
 function soldMap(d,revenue){const D=S.days[d],out={};if(!D)return out;const add=(id,q)=>{out[id]=(out[id]||0)+num(q)};
   for(const[k,v]of Object.entries(D.sales||{}))add(k,v);
-  for(const o of D.orders||[])if(o.status==='Done'&&!(revenue&&o.refunded))for(const l of o.lines)if(l.id)add(l.id,l.q);
+  for(const o of D.orders||[])if(o.status==='Done'&&!(revenue&&o.refunded))for(const l of o.lines){if(l.id)add(l.id,l.q);if(!revenue)for(const x of l.subs||[])add(x,l.q)}
   for(const b of D.imports||[])for(const[k,v]of Object.entries(b.lines||{}))add(k,v);
   for(const k of Object.keys(out))if(out[k]<0)out[k]=0;return out}
 function expected(id,d){const sold=soldMap(d);return Object.entries(sold).reduce((a,[dish,q])=>a+q*recipeQty(dish,id),0)}
@@ -240,7 +240,7 @@ function liveStock(it,d){const L=lastCount(it.id,d);if(!L)return null;let n=L.n,
   for(const k of Object.keys(S.days)){if(k<L.day||k>d)continue;const D=S.days[k];
     for(const r of D.received||[])if(r.item===it.id&&after(k,r.t?Date.parse(r.t):null)){n+=num(r.qty);moved=true}
     for(const w of D.waste||[])if(w.item===it.id&&after(k,w.t?Date.parse(w.t):null)){n-=num(w.qty);moved=true}
-    for(const o of D.orders||[]){if(o.status!=='Done')continue;if(!after(k,Date.parse(o.doneAt||o.t)))continue;for(const l of o.lines){const q=num(l.q)*recipeQty(l.id,it.id);if(q){n-=q;moved=true}}}
+    for(const o of D.orders||[]){if(o.status!=='Done')continue;if(!after(k,Date.parse(o.doneAt||o.t)))continue;for(const l of o.lines){const q=num(l.q)*(recipeQty(l.id,it.id)+(l.subs||[]).reduce((a,x)=>a+recipeQty(x,it.id),0));if(q){n-=q;moved=true}}}
     if(k>L.day){const src=[D.sales||{},...(D.imports||[]).map(b=>b.lines||{})];for(const m of src)for(const[id,q]of Object.entries(m)){const u=num(q)*recipeQty(id,it.id);if(u){n-=u;moved=true}}}}
   const when=L.day===d?'today':L.day;return{n,src:moved?`counted ${when}, plus deliveries, minus sales and waste since`:`counted ${when}`}}
 function orderFor(it,d){const L=lineFor(it,d);const live=L.end!=null?null:liveStock(it,d);const onHand=L.end!=null?L.end:(live?live.n:null);if(onHand==null)return null;const cover=Math.max(0,num(S.cover??1));const need=num(it.par)+avgUse(it,d)*cover-onHand;const cs=Math.max(1,num(it.caseSize)||1);const cases=need>0?Math.ceil(need/cs-1e-9):0;return{onHand,cases,units:cases*cs,cost:cases*cs*num(it.cost)}}
@@ -645,7 +645,7 @@ async function readMenuFile(f){try{
   readMenuText(await f.text(),f.name)}catch(e){UI.ocrBusy=false;render();toast(e.message||'Could not read that file')}}
 function commitMenu(){const M=UI.mi;if(!M)return;const use=M.rows.filter(r=>r.use&&r.name.trim());if(!use.length)return toast('Tick at least one dish');
   if(use.some(r=>!(r.priceC>=0&&r.priceC<100000)))return toast('Check the prices. Each needs to be between $0 and $999.99');let added=0,updated=0;
-  for(const r of use){const ex=r.exists&&S.menu.find(m=>m.id===r.exists);if(ex){ex.priceC=r.priceC;if(r.category)ex.category=r.category;updated++}else{S.menu.push({id:uid(r.name,S.menu),name:r.name.trim(),priceC:r.priceC,category:r.category||'',recipe:[]});added++}}
+  for(const r of use){const ex=r.exists&&S.menu.find(m=>m.id===r.exists);if(ex){ex.priceC=r.priceC;if(r.category)ex.category=r.category;if(r.mods?.length&&!(ex.mods||[]).length)ex.mods=r.mods;updated++}else{S.menu.push({id:uid(r.name,S.menu),name:r.name.trim(),priceC:r.priceC,category:r.category||'',recipe:[],...(r.mods?.length?{mods:r.mods}:{})});added++}}rxRelink();
   log(`Menu import${M.file?' from '+M.file:''}: ${added} dishes added, ${updated} prices updated`);UI.mi=null;render();toast(`${added} dishes added${updated?`, ${updated} updated`:''}. They are on the register now. Add recipes so stock math works.`)}
 function menuImportPanel(){const M=UI.mi;
   if(!M)return `<div class="panel soft" style="margin:14px 0"><h2 style="margin-top:0">Add dishes from a menu</h2><p class="small mute">Take a photo of your menu, open a PDF, or paste the text. You check every dish and price before anything is added, and the register sets itself up from the menu.</p>
@@ -1170,7 +1170,7 @@ function squarePanel(){if(window.claude||!S.account)return'';
    <div class="row" style="margin-top:8px"><button data-act="sqMenu" ${SQ.busy?'disabled':''}>Import Square menu</button><button class="pri" data-act="sqSales" ${SQ.busy?'disabled':''}>Import new Square sales</button><button class="del" data-act="sqDisconnect">Disconnect</button></div>
    <p class="small mute" style="margin-top:6px">${S.sqLast?`Sales brought in up to ${esc(new Date(S.sqLast).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}. `:'The first import brings in the last 7 days. '}Each Square order counts once, and imported sales never go to the kitchen screen.</p>
    <details style="margin-top:6px"><summary class="small"><b>How Square works with CookAIe</b></summary><ul class="small mute"><li>Your Square menu comes in for you to check, with sections and prices. Dishes you already have get their prices updated.</li><li>Completed Square orders become sales for the day they closed, in your store's time zone. Open or cancelled orders don't count.</li><li>Match each Square item to a CookAIe dish once. CookAIe remembers it.</li><li>Sales take stock out through your recipes, so add recipes for the dishes you sell.</li><li>Payments stay in Square. CookAIe never charges cards or changes Square.</li></ul></details></div>`}
-async function sqMenu(){SQ.busy=true;render();try{const j=await sqCall('menu');const rows=(j.dishes||[]).map(d=>{const ex=S.menu.find(m=>normName(m.name)===normName(d.name));return{name:String(d.name).slice(0,60),priceC:d.priceC==null?0:Math.round(d.priceC),category:String(d.category||'').slice(0,40),desc:d.priceC==null?'No price in Square':'',use:d.priceC!=null,exists:ex?ex.id:null}});
+async function sqMenu(){SQ.busy=true;render();try{const j=await sqCall('menu');const rows=(j.dishes||[]).map(d=>{const ex=S.menu.find(m=>normName(m.name)===normName(d.name));return{name:String(d.name).slice(0,60),priceC:d.priceC==null?0:Math.round(d.priceC),category:String(d.category||'').slice(0,40),...(Array.isArray(d.mods)&&d.mods.length?{mods:rxCleanMods(d.mods)}:{}),desc:d.priceC==null?'No price in Square':(Array.isArray(d.mods)&&d.mods.length?d.mods.length+' choice group'+(d.mods.length>1?'s':'')+' from Square':''),use:d.priceC!=null,exists:ex?ex.id:null}});
   if(!rows.length)toast('No items found in your Square catalog.');else{UI.mi={file:'Square',rows,ocr:false};UI.tab='menu'}}catch(e){toast(e.message)}SQ.busy=false;render()}
 async function sqSales(){SQ.busy=true;render();try{const since=S.sqLast||new Date(Date.now()-7*864e5).toISOString();const j=await sqCall('sales',{since,locationId:SQ.locationId||''});
   const fresh=(j.orders||[]).filter(o=>!S.ledger[ledgerKey('square',o.id)]);
@@ -1223,13 +1223,13 @@ function closePanel(){if(!S.items.length)return'';const C=closeSummary(UI.day);
 const HF={on:false,seen:null,rec:null};
 function speak(t){try{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(t);u.rate=1;speechSynthesis.speak(u)}catch(e){}}
 function orderSpeech(o){return `New order ${o.no}. ${o.lines.map(l=>`${l.q} ${l.name}`).join(', ')}.`}
-function hfTick(){if(!HF.on)return;const D=dayRec(UI.day),open=(D.orders||[]).filter(o=>o.status!=='Done'&&o.status!=='Cancelled');if(!HF.seen){HF.seen=new Set(open.map(o=>o.no));return}
+function hfTick(){if(!HF.on)return;const D=dayRec(UI.day),open=(D.orders||[]).filter(rxOpenSt);if(!HF.seen){HF.seen=new Set(open.map(o=>o.no));return}
   for(const o of open)if(!HF.seen.has(o.no)){HF.seen.add(o.no);speak(orderSpeech(o))}}
 const NUMW={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50};
 function hfCommand(text){const t=String(text||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ');const m=t.match(/\b(bump|ready|done|start|picked up)\b\s*(?:order\s*)?(?:number\s*)?([a-z0-9 ]+)/);if(!m)return null;
   let n=parseInt(m[2]);if(isNaN(n)){n=0;for(const w of m[2].trim().split(/\s+/)){if(NUMW[w]==null)break;n+=NUMW[w]}if(!n)return null}return{verb:m[1],no:n}}
-function hfApply(cmd){const D=dayRec(UI.day),o=(D.orders||[]).find(x=>x.no===cmd.no&&x.status!=='Done'&&x.status!=='Cancelled');if(!o){speak(`No open order ${cmd.no}.`);return false}
-  o.status=cmd.verb==='start'?'Preparing':cmd.verb==='ready'?'Ready':cmd.verb==='bump'?({New:'Preparing',Preparing:'Ready',Ready:'Done'}[o.status]||'Done'):'Done';if(o.status==='Done'){o.doneAt=new Date().toISOString();log(`Order #${o.no} picked up, counted as a sale`)}speak(`Order ${o.no} ${o.status==='Done'?'picked up':o.status.toLowerCase()}.`);render();return true}
+function hfApply(cmd){const D=dayRec(UI.day),o=(D.orders||[]).find(x=>x.no===cmd.no&&rxOpenSt(x));if(!o){speak(`No open order ${cmd.no}.`);return false}
+  rxSet(o,cmd.verb==='start'?'Preparing':cmd.verb==='ready'?'Ready':cmd.verb==='bump'?rxNext(o):'Done');speak(`Order ${o.no} ${o.status==='Done'?'picked up':o.status.toLowerCase()}.`);render();return true}
 function hfStart(){HF.on=true;HF.seen=null;hfTick();speak('Hands-free mode on. I will read new orders. Say bump and the order number to move it along.');
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){try{const r=new SR();r.continuous=true;r.interimResults=false;r.lang='en-US';r.onresult=e=>{const res=e.results[e.results.length-1];const c=hfCommand(res[0].transcript);if(c)hfApply(c)};r.onend=()=>{if(HF.on)try{r.start()}catch(e){}};r.start();HF.rec=r}catch(e){}}}
 function hfStop(){HF.on=false;try{HF.rec?.stop()}catch(e){}HF.rec=null;try{speechSynthesis.cancel()}catch(e){}}
@@ -1281,7 +1281,7 @@ function prRow(l,r,w){l=ascii(l);r=ascii(r);const room=w-r.length-1;if(l.length>
 const prCenter=(t,w)=>{t=ascii(t).slice(0,w);return ' '.repeat(Math.floor((w-t.length)/2))+t};
 function ticketLines(o,kind){const w=prCols(),P=prS(),out=[],line='-'.repeat(w),when=new Date(o.t||Date.now());
   const ts=when.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-  if(kind==='kitchen'){out.push({big:true,t:`#${o.no}`});out.push({t:ts+(o.who||o.source?' - '+[o.who,o.source].filter(Boolean).join(' - '):'')});out.push({t:line});
+  if(kind==='kitchen'){out.push({big:true,t:`#${o.no}`});out.push({t:ts+(o.type||o.who||o.source?' - '+[o.type,o.who,o.source].filter(Boolean).join(' - '):'')});out.push({t:line});
     for(const l of o.lines){out.push({big:true,t:`${l.q} x ${l.name}`});for(const m of l.mods||[])out.push({t:'   - '+m})}out.push({t:line});return out}
   out.push({big:true,t:prCenter(S.store||'CookAIe',Math.floor(w/2))});if(P.header)for(const h of String(P.header).split('\n'))out.push({t:prCenter(h,w)});
   out.push({t:prCenter(`Order #${o.no} - ${ts}`,w)});out.push({t:line});
@@ -2004,7 +2004,7 @@ function setupCard(){if(crewMode()||!S.account||LS('cookaie.setupHide')==='1')re
   <ol class="steps2">${st.map(s=>`<li class="${s.done?'done':s===next?'next':''}"><span class="dot">${s.done?'✓':''}</span><div><b>${esc(s.t)}</b><span class="small mute">${esc(s.d)}</span></div>${s.done?'':`<button class="${s===next?'pri':''}" data-tab="${s.tab}">${esc(s.btn)}</button>`}</li>`).join('')}</ol>
   <div class="row"><button class="small" data-ez="setupHide">Hide setup</button>${!S.items.length?'<button class="small" data-act="sample">Use a sample kitchen to look around</button>':''}</div></div>`}
 /* crew home */
-function crewHome(){const D=S.days[UI.day]||{counts:{},orders:[]},left=S.items.filter(i=>D.counts?.[i.id]==null).length,open=(D.orders||[]).filter(o=>o.status!=='Done'&&o.status!=='Cancelled').length,prepN=(S.prep?.items||[]).filter(p=>p.status!=='done').length,me=LS('cookaie.me'),st=typeof sch==='function'?sch().staff:[],pins=typeof chat==='function'?chat().filter(m=>m.pin):[];
+function crewHome(){const D=S.days[UI.day]||{counts:{},orders:[]},left=S.items.filter(i=>D.counts?.[i.id]==null).length,open=(D.orders||[]).filter(rxOpenSt).length,prepN=(S.prep?.items||[]).filter(p=>p.status!=='done').length,me=LS('cookaie.me'),st=typeof sch==='function'?sch().staff:[],pins=typeof chat==='function'?chat().filter(m=>m.pin):[];
   const mine=me&&typeof sch==='function'?sch().shifts.filter(x=>x.staff===me&&x.date>=UI.day&&x.date<=addD(UI.day,6)&&(sch().published?.[monOf(x.date)])).sort((a,b)=>a.date<b.date?-1:1):[];const on=me&&typeof clockedIn==='function'?clockedIn(me):null;
   return `<h1>${tr('Today')}</h1>${pins.length?`<div class="panel" style="border-color:#f3d6a4;background:#fffaf2"><b>${tr('Pinned')}:</b> ${pins.slice(-2).map(m=>esc(m.text||'')).join(' · ')}</div>`:''}
   ${st.length&&planHas('payroll')?`<div class="panel"><div class="row" style="justify-content:space-between"><label class="small">${tr('Who are you?')} <select data-ezi="me" aria-label="Who are you">${['<option value="">—</option>',...st.map(p=>`<option value="${esc(p.id)}" ${me===p.id?'selected':''}>${esc(p.name)}</option>`)].join('')}</select></label>${me?`<button class="pri big" data-ez="clock">${on?tr('Clock out'):tr('Clock in')}</button>`:''}</div>${mine.length?`<p class="small" style="margin:8px 0 0"><b>${tr('Your shifts this week')}:</b> ${mine.map(x=>`${DOW[dowOf(x.date)]} ${t12(x.start)}–${t12(x.end)}`).join(' · ')}</p>`:''}</div>`:''}
@@ -2540,7 +2540,7 @@ const TABS=[['home','Today'],['register','Register'],['kitchen','Kitchen'],['pre
 function render(){
   $('tabs').innerHTML=TABS.filter(([k])=>!S.account||planHas(k)).map(([k,l])=>`<button data-tab="${k}" class="${UI.tab===k?'on':''}">${l}</button>`).join('');
   $('day').value=UI.day;$('storeName').innerHTML=S.store?esc(S.store)+' · '+BRAND:BRAND;
-  if(S.account&&(!planHas(UI.tab)||(crewMode()&&!CREW_TABS.includes(UI.tab))))UI.tab='home';const v=!S.account?(UI.joining?joinView:signupView):({home:crewMode()?crewHome:home,more:moreView,safety:safetyView,register,kitchen,prep,count,day,reports,items,menu,data:dataPlus,schedule,orders:ordersView,team:teamView}[UI.tab]||home);$('main').innerHTML=demoBar()+conflictsPanel()+(UI.tab==='home'&&!crewMode()?trialBanner():'')+(UI.tab==='home'||UI.tab==='schedule'?dinoUndoBar():'')+easeTop()+mxTop()+bxTop()+v()+proExtra()+mxExtra()+bxExtra()+easeExtra();proTabs();easeAfter();bxAfter();if(HF.on)hfTick();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge()+' '+syncChip():'');$('tabs').style.display=S.account?'':'none';for(const e of [$('day'),document.querySelector('label[for="day"]')])if(e)e.style.display=S.account?'':'none';if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
+  if(S.account&&(!planHas(UI.tab)||(crewMode()&&!CREW_TABS.includes(UI.tab))))UI.tab='home';const v=!S.account?(UI.joining?joinView:signupView):({home:crewMode()?crewHome:home,more:moreView,safety:safetyView,register,kitchen,prep,count,day,reports,items,menu,data:dataPlus,schedule,orders:ordersView,team:teamView}[UI.tab]||home);$('main').innerHTML=demoBar()+conflictsPanel()+(UI.tab==='home'&&!crewMode()?trialBanner():'')+(UI.tab==='home'||UI.tab==='schedule'?dinoUndoBar():'')+easeTop()+mxTop()+bxTop()+v()+proExtra()+mxExtra()+rxExtra()+bxExtra()+easeExtra();proTabs();easeAfter();bxAfter();if(HF.on)hfTick();$('trialBadge')&&($('trialBadge').innerHTML=S.account?trialBadge()+' '+syncChip():'');$('tabs').style.display=S.account?'':'none';for(const e of [$('day'),document.querySelector('label[for="day"]')])if(e)e.style.display=S.account?'':'none';if(UI.tab==='count'&&UI.countMode==='photo'){drawPhoto();if(UI.cur)updateCountUI()}save();
 }
 function home(){
   if(!S.items.length)return `<div class="hero"><div><p class="kicker">CookAIe</p><h1>Your all-in-one AI food inventory system</h1><p class="mute" style="font-size:18px">Ring up orders by tap or voice, count stock on a count sheet or from photos, log deliveries and waste, and see live stock, food cost and what to order. Works with PAR or on its own. Everything you enter stays saved in this browser.</p>
@@ -2602,32 +2602,9 @@ function parseOrder(text){
     if(sc.length)got.push({id:sc[0].m.id,q});else miss.push(seg)}
   return{got,miss};
 }
-function addToTicket(id,q){if(q>0&&typeof out86Dish==='function'){const o=out86Dish(id);if(o){const m=S.menu.find(x=>x.id===id);toast(`${m?.name||'That dish'} is 86'd${o.kind==='item'?` (out of ${outName(o)})`:''}${o.sub?`. Offer ${o.sub}.`:'.'}`);return}}const l=UI.ticket.find(x=>x.id===id);if(l){l.q+=q;if(l.q<=0)UI.ticket=UI.ticket.filter(x=>x!==l)}else if(q>0)UI.ticket.push({id,q});if(q>0)lowStockNote(id)}
+function addToTicket(id,q){if(q>0&&typeof out86Dish==='function'){const o=out86Dish(id);if(o){const m=S.menu.find(x=>x.id===id);toast(`${m?.name||'That dish'} is 86'd${o.kind==='item'?` (out of ${outName(o)})`:''}${o.sub?`. Offer ${o.sub}.`:'.'}`);return}}const l=UI.ticket.find(x=>x.id===id&&!(x.mx||[]).length&&!x.note);if(l){l.q+=q;if(l.q<=0)UI.ticket=UI.ticket.filter(x=>x!==l)}else if(q>0)UI.ticket.push({k:rxK(),id,q,mx:[],note:''});if(q>0)lowStockNote(id)}
 function lowStockNote(id){try{const m=S.menu.find(x=>x.id===id);const out=(m?.recipe||[]).map(r=>item(r.item)).filter(it=>{if(!it)return false;const L=liveStock(it,UI.day);return L&&L.n<=0});if(out.length)toast(`Heads up: ${out.map(it=>it.name).join(' and ')} ${out.length>1?'show':'shows'} 0 on hand. Recount, or 86 ${m?.name||'it'} if it's really out.`)}catch(e){}}
-function register(){
-  if(!S.menu.length)return `<h1>Register</h1><p>The register sets itself up from your menu. Add your menu from a photo, a PDF, pasted text or a spreadsheet, and the buttons and sections appear here.</p><div class="row"><button class="pri" data-tab="menu">Add my menu</button><button data-act="import">Import a spreadsheet</button></div>`;
-  const D=dayRec(UI.day),dish=id=>S.menu.find(m=>m.id===id),sub=UI.ticket.reduce((a,l)=>a+num(dish(l.id)?.priceC)*l.q,0),tax=Math.round(sub*num(S.tax)/100),voiceOK=!!(window.SpeechRecognition||window.webkitSpeechRecognition),ords=D.orders||[];
-  return `<div class="row" style="justify-content:space-between"><div><h1 style="margin:0">Register</h1><p class="small mute" style="margin:2px 0 0">Takes orders and sends them to the kitchen. It works beside your POS, which still takes payment.</p></div><span class="small mute">${ords.length} order${ords.length===1?'':'s'} today · ${moneyC(ords.filter(o=>o.status!=='Cancelled').reduce((a,o)=>a+num(o.totalC),0))} · <button data-act="gotoPaste">Paste an order</button></span></div>
-   <div class="grid2" style="margin-top:14px"><div>
-    <div class="row" style="margin-bottom:12px">${voiceOK?`<button class="pri" data-act="voice">${UI.listening?'Listening… tap to stop':'Voice order'}</button>`:''}<input id="typed" placeholder="Or type: 2 cheeseburgers and a fries" aria-label="Type an order" style="flex:1;min-width:200px"><button data-act="typedGo">Add</button></div>
-    ${UI.heard?`<p class="note">Heard: “${esc(UI.heard)}”${UI.miss?.length?` · didn't catch: ${esc(UI.miss.join(', '))}`:''}</p>`:voiceOK?'':`<p class="note">Voice ordering isn't available in this browser or view. Typed orders work the same way.</p>`}
-    ${(()=>{const cats=[...new Set(S.menu.map(m=>m.category||'').filter(Boolean))];return cats.length>1?`<div class="row" style="margin-top:12px" role="group" aria-label="Menu sections"><button data-act="regCat" data-c="" class="${!UI.regCat?'pri':''}">All</button>${cats.map(c=>`<button data-act="regCat" data-c="${esc(c)}" class="${UI.regCat===c?'pri':''}">${esc(c)}</button>`).join('')}</div>`:''})()}
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px">${S.menu.filter(m=>!UI.regCat||m.category===UI.regCat).map(m=>`<button data-act="addDishT" data-id="${esc(m.id)}" class="${typeof out86Dish==='function'&&out86Dish(m.id)?'x86':''}" style="min-height:84px;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:12px"><span>${esc(m.name)}</span><span class="small mute">${typeof out86Dish==='function'&&out86Dish(m.id)?'86 · ':''}${moneyC(m.priceC)}</span></button>`).join('')}</div>
-   </div><div class="panel">
-    <h2 style="margin-top:0">Ticket</h2>${UI.ticket.length?`<table><tbody>${UI.ticket.map(l=>{const m=dish(l.id);return `<tr><td>${esc(m?.name||'')}</td><td class="n"><div class="row" style="flex-wrap:nowrap;justify-content:flex-end"><button data-act="tq" data-id="${esc(l.id)}" data-d="-1" aria-label="One less">−</button><b style="min-width:24px;text-align:center">${l.q}</b><button data-act="tq" data-id="${esc(l.id)}" data-d="1" aria-label="One more">+</button></div></td><td class="n">${moneyC(num(m?.priceC)*l.q)}</td></tr>`}).join('')}</tbody></table>`:'<p class="mute">Tap dishes, say an order, or type one.</p>'}
-    <div class="row" style="justify-content:space-between;margin-top:10px"><span class="mute">Subtotal</span><b>${moneyC(sub)}</b></div>
-    <div class="row" style="justify-content:space-between"><label for="taxIn" class="mute">Tax %</label><input id="taxIn" type="number" min="0" step="0.01" value="${esc(S.tax||0)}" style="width:90px"></div>
-    <div class="row" style="justify-content:space-between;margin:6px 0 12px"><span style="font-weight:800;font-size:20px">Total</span><span style="font-weight:800;font-size:28px">${moneyC(sub+tax)}</span></div>
-    <div class="row" style="margin-bottom:10px"><input id="who" placeholder="Name for pickup (optional)" aria-label="Name for pickup" value="${esc(UI.who||'')}" style="flex:1"></div>
-    <div class="row"><button class="pri" data-act="sendOrder" ${UI.ticket.length?'':'disabled'} style="flex:1">Send to kitchen</button><button data-act="clearTicket" ${UI.ticket.length?'':'disabled'}>Clear</button></div>
-    <p class="small mute" style="margin-top:10px">Take payment on your POS or card reader. An order counts as a sale, and takes stock off, once the kitchen marks it picked up.</p>
-   </div></div>${registerPrint()}${UI.ticket.length?`<div class="mobbar"><span><b>${UI.ticket.reduce((a,l)=>a+l.q,0)} item${UI.ticket.reduce((a,l)=>a+l.q,0)>1?'s':''}</b> · ${moneyC(sub+tax)}</span><button class="pri" data-act="sendOrder">Send to kitchen</button></div>`:''}`;
-}
-function kitchen(){
-  const D=dayRec(UI.day),open=(D.orders||[]).filter(o=>o.status!=='Done'&&o.status!=='Cancelled'),lab={New:'Start',Preparing:'Mark ready',Ready:'Picked up'};
-  return `<h1>Kitchen: ${open.length} open order${open.length===1?'':'s'}</h1><p class="small mute">Orders from the register show here. Tap to move each one along.</p>${hfBar()}
-   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px">${open.map(o=>{const mins=Math.floor((Date.now()-new Date(o.t))/60000);return `<div class="panel ${o.status==='Ready'?'soft':''}"><div class="row" style="justify-content:space-between"><h3 style="margin:0">#${o.no}</h3><span class="pill ${mins>=10?'bad':o.status==='Ready'?'ok':'no'}">${o.status==='Ready'?'Ready for pickup':esc(o.status)} · ${mins} min</span></div>${o.who||o.source?`<p class="small mute" style="margin:4px 0 0">${esc([o.who,o.source].filter(Boolean).join(' · '))}</p>`:''}<ul style="padding-left:18px;margin:10px 0">${o.lines.map(l=>`<li><b>${l.q}×</b> ${esc(l.name)}${l.mods?.length?`<div class="small mute">${esc(l.mods.join(', '))}</div>`:''}${(()=>{const m=S.menu.find(x=>x.id===l.id),A=m?dishAllergens(m):[];return A.length?`<div class="small alg">${tr('Contains')}: ${esc(A.join(', '))}</div>`:''})()}</li>`).join('')}</ul><div class="row"><button class="pri" data-act="bump" data-no="${o.no}" style="flex:1">${lab[o.status]}</button><button class="del" data-act="cancelOrder" data-no="${o.no}">Cancel</button></div></div>`}).join('')||'<p class="mute">No open orders.</p>'}</div>`;
-}
+
 
 function emptyItems(){return `<h1>No items yet</h1><p>Add your stock items first, by hand or from an Excel or CSV file.</p><div class="row"><button class="pri" data-act="import">Import Excel or CSV</button><button data-tab="items">Add items by hand</button></div>`}
 function day(){
@@ -2668,7 +2645,7 @@ function menu(){
   return `<h1>Menu (${S.menu.length})</h1>${menuImportPanel()}${recipeSuggestPanel()}<div class="panel soft" style="margin:14px 0"><div class="row"><input id="dName" placeholder="Dish name" aria-label="Dish name"><input id="dPrice" type="number" min="0" step="0.01" placeholder="Price" aria-label="Price"><button class="pri" data-act="addDish">Add dish</button><button data-act="import">Import a spreadsheet</button></div></div>
    ${S.menu.map(m=>`<div class="panel" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><div class="row"><input data-dish="${esc(m.id)}" data-f="name" value="${esc(m.name)}" aria-label="Dish name"><label class="small mute">Price</label><input type="number" min="0" step="0.01" data-dish="${esc(m.id)}" data-f="price" value="${(num(m.priceC)/100).toFixed(2)}" aria-label="Price"><label class="small mute">Section</label><input data-dish="${esc(m.id)}" data-f="category" value="${esc(m.category||'')}" placeholder="Burgers" style="width:130px" aria-label="Menu section"></div><span class="small mute">Plate cost ${money(plateCost(m))}</span></div>
      <div class="scroll" style="margin-top:8px"><table><tbody>${m.recipe.map((r,i)=>`<tr><td><select data-rec="${esc(m.id)}" data-i="${i}" data-f="item" aria-label="Ingredient">${opts(r.item)}</select></td><td class="n"><input type="number" min="0" step="any" data-rec="${esc(m.id)}" data-i="${i}" data-f="qty" value="${esc(r.qty)}" aria-label="Amount"> <span class="small mute">${esc(item(r.item)?.unit||'')}</span></td><td class="n"><button class="del" data-act="rmRec" data-id="${esc(m.id)}" data-i="${i}">Remove</button></td></tr>`).join('')}</tbody></table></div>
-     <div class="row" style="margin-top:8px"><button data-act="addRec" data-id="${esc(m.id)}" ${S.items.length?'':'disabled'}>Add ingredient</button><button class="del" data-act="delDish" data-id="${esc(m.id)}">Delete dish</button></div></div>`).join('')||'<p class="mute">No dishes yet.</p>'}`;
+     ${rxMenuBits(m)}<div class="row" style="margin-top:8px"><button data-act="addRec" data-id="${esc(m.id)}" ${S.items.length?'':'disabled'}>Add ingredient</button><button class="del" data-act="delDish" data-id="${esc(m.id)}">Delete dish</button></div></div>`).join('')||'<p class="mute">No dishes yet.</p>'}`;
 }
 function data(){
   const I=UI.imp;
@@ -2723,6 +2700,7 @@ document.addEventListener('click',async e=>{
   const a=d.act;if(!a)return;
   if(a==='newsJoin'){newsJoin();return}
   if(a.startsWith('sy')&&await syAct(a,d))return;
+  if(a.startsWith('rx')&&await rxAct(a,d))return;
   if(await schedAct(a,d))return;
   if(a==='agUndo'){undoAgent();return}
   if(a==='dinoSched'){UI.tab='home';runAgent('Draft the schedule for the week of '+(UI.wk||monOf(today()))+' within the guardrails');return}
@@ -2730,15 +2708,14 @@ document.addEventListener('click',async e=>{
   const D=dayRec(UI.day);
   if(a==='mode'){UI.countMode=d.m;PH.img=null;render();return}
   if(a==='step'){clearTimeout(UI.csT);UI.csT=null;if(D.closed)return;const it=item(d.id),cur=D.counts[it.id]?.n??prevCount(it.id,UI.day)?.n??0;D.counts[it.id]={n:Math.max(0,r1(cur+num(d.d))),t:new Date().toISOString(),by:myName()};render();return}
-  if(a==='addDishT'){addToTicket(d.id,1);UI.heard='';render();return}
-  if(a==='tq'){addToTicket(d.id,+d.d);render();return}
-  if(a==='clearTicket'){UI.ticket=[];UI.heard='';render();return}
+  if(a==='addDishT'){if(rxGroups(rxDish(d.id)).length&&!(typeof out86Dish==='function'&&out86Dish(d.id))){rxOpenPicker(d.id);render();return}addToTicket(d.id,1);UI.heard='';render();return}
+  if(a==='tq'){if(d.k){const l=UI.ticket.find(x=>x.k===d.k);if(l){if(+d.d>0&&typeof out86Dish==='function'&&out86Dish(l.id))addToTicket(l.id,1);else{l.q+=+d.d;if(l.q<=0)UI.ticket=UI.ticket.filter(x=>x!==l)}}}else addToTicket(d.id,+d.d);render();return}
+  if(a==='clearTicket'){UI.ticket=[];UI.heard='';UI.rxPick=null;render();return}
   if(a==='typedGo'){const v=$('typed').value;if(!v.trim())return;const r=parseOrder(v);r.got.forEach(g=>addToTicket(g.id,g.q));UI.heard=v;UI.miss=r.miss;render();return}
   if(a==='voice'){startVoice();return}
-  if(a==='sendOrder'){if(!UI.ticket.length)return;if(D.closed)return toast('This day is closed. Reopen it first.');const dish=id=>S.menu.find(m=>m.id===id);const no=(D.orders.length?Math.max(...D.orders.map(o=>o.no)):0)+1;const lines=UI.ticket.map(l=>({id:l.id,name:dish(l.id)?.name||'',q:l.q,priceC:num(dish(l.id)?.priceC)}));const sub=lines.reduce((x,l)=>x+l.priceC*l.q,0);
-    D.orders.push({no,kind:'register',lines,totalC:sub+Math.round(sub*num(S.tax)/100),t:new Date().toISOString(),status:'New',who:(UI.who||'').trim()});log(`Order #${no}: ${lines.map(l=>l.q+' '+l.name).join(', ')}`);UI.ticket=[];UI.heard='';UI.who='';render();toast(`Order #${no} sent to the kitchen`);autoPrint(D.orders[D.orders.length-1]);return}
-  if(a==='bump'){const o=(D.orders||[]).find(x=>x.no===+d.no);if(o&&o.status!=='Done'&&o.status!=='Cancelled'){o.status={New:'Preparing',Preparing:'Ready',Ready:'Done'}[o.status]||'Done';if(o.status==='Done'){o.doneAt=new Date().toISOString();log(`Order #${o.no} picked up, counted as a sale`)}render()}return}
-  if(a==='cancelOrder'){const o=D.orders.find(x=>x.no===+d.no);if(o&&await ask(`Cancel order #${o.no}?`,'It leaves the kitchen screen and does not count as a sale.')){o.status='Cancelled';log(`Cancelled order #${o.no}`);render()}return}
+  if(a==='sendOrder'){rxSend(false);return}
+  if(a==='bump'){const o=(D.orders||[]).find(x=>x.no===+d.no);if(o&&rxOpenSt(o)){rxSet(o,rxNext(o));render()}return}
+  if(a==='cancelOrder'){const o=D.orders.find(x=>x.no===+d.no);if(o&&await ask(`Cancel order #${o.no}?`,'It leaves the kitchen screen and does not count as a sale.')){o.status='Cancelled';if(UI.rxEdit===o.no){UI.rxEdit=null;UI.ticket=[]}log(`Cancelled order #${o.no}`);render()}return}
   if(a==='refund'){const o=D.orders.find(x=>x.no===+d.no);if(o&&o.status==='Done'&&!o.refunded&&await ask(`Refund order #${o.no}?`,`${moneyC(o.totalC)} comes out of sales. Give the money back on your card reader. The food still counts as used.`)){o.refunded=true;o.refundedAt=new Date().toISOString();log(`Refunded order #${o.no}`);render()}return}
   if(a==='hideNote'){UI.note='';showBanner();return}
   if(a==='signup'){doSignup();return}
@@ -2883,6 +2860,202 @@ document.addEventListener('change',e=>{
 });
 function unlockSound(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
 function startDictation(onText){const C=window.SpeechRecognition||window.webkitSpeechRecognition;if(!C)return toast('Voice input is not available here. Type it instead.');try{const r=new C();r.lang='en-US';r.interimResults=false;r.onresult=ev=>{const t=ev.results[0]?.[0]?.transcript;if(t)onText(t)};r.onerror=()=>toast('Voice input stopped. Typing works too.');r.start()}catch(e){toast('Voice input could not start')}}
+/* ---------- order-taking register (rx): add-ons, combos, order types, hold and fire, edits, stations, POS hand-off, speed ---------- */
+const RX_TYPES_DEF=['Dine in','To go','Drive-thru'],RX_ST_DEF=['Grill','Fryer','Cold','Drinks'];
+const rxTypes=()=>Array.isArray(S.orderTypes)&&S.orderTypes.length?S.orderTypes:RX_TYPES_DEF;
+const rxStations=()=>Array.isArray(S.stations)&&S.stations.length?S.stations:RX_ST_DEF;
+const rxWarn=()=>num(S.kdsWarn)>0?num(S.kdsWarn):5,rxLate=()=>Math.max(rxWarn()+1,num(S.kdsLate)>0?num(S.kdsLate):10);
+const rxK=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const rxDish=id=>S.menu.find(m=>m.id===id);
+const rxGroups=m=>Array.isArray(m?.mods)?m.mods.filter(g=>g&&Array.isArray(g.opts)&&g.opts.length):[];
+const rxOpenSt=o=>o.status!=='Done'&&o.status!=='Cancelled'&&o.status!=='Held';
+function rxLineC(l){const m=rxDish(l.id);return num(m?.priceC)+(l.mx||[]).reduce((a,x)=>a+num(x.priceC),0)}
+function rxMissing(l){const m=rxDish(l.id);return rxGroups(m).filter((g,gi)=>(l.mx||[]).filter(x=>x.g===gi).length<num(g.min)).map(g=>g.name||'a choice')}
+const rxSub=()=>UI.ticket.reduce((a,l)=>a+rxLineC(l)*l.q,0);
+const rxMinsOf=(a,b)=>Math.max(0,Math.round((Date.parse(b||new Date().toISOString())-Date.parse(a))/6e4));
+const rxFired=o=>o.firedAt||o.t;
+/* option text: "No onion, Add cheese +1.00" */
+function rxParseOpts(t){return String(t||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean).slice(0,40).map(x=>{const m=x.match(/^(.*?)\s*\+\s*\$?\s*(\d+(?:\.\d{1,2})?)$/);const n=(m?m[1]:x).trim().slice(0,40),priceC=m?Math.round(parseFloat(m[2])*100):0;const d=S.menu.find(z=>normName(z.name)===normName(n));return{n,priceC,...(d?{dish:d.id}:{})}}).filter(o=>o.n)}
+const rxOptsText=g=>(g.opts||[]).map(o=>o.n+(num(o.priceC)?' +'+(num(o.priceC)/100).toFixed(2):'')).join(', ');
+function rxRelink(){for(const m of S.menu)for(const g of rxGroups(m))for(const o of g.opts){const d=S.menu.find(z=>normName(z.name)===normName(o.n)&&z.id!==m.id);if(d)o.dish=d.id;else delete o.dish}}
+/* status changes keep the times the speed report needs */
+function rxSet(o,st){const now=new Date().toISOString();UI.rxLast=(UI.rxLast||[]).concat([{no:o.no,day:UI.day,status:o.status,bump:{...(o.bump||{})}}]).slice(-20);o.status=st;
+  if(st==='Preparing'&&!o.startAt)o.startAt=now;if(st==='Ready'&&!o.readyAt)o.readyAt=now;if(st==='Done'){o.doneAt=now;if(!o.readyAt)o.readyAt=now;log(`Order #${o.no} picked up, counted as a sale`)}}
+const rxNext=o=>({New:'Preparing',Preparing:'Ready',Ready:'Done'}[o.status]||'Done');
+function rxLineOut(l){const m=rxDish(l.id),mx=(l.mx||[]).map(x=>({g:x.g,n:x.n,priceC:num(x.priceC),...(x.dish?{dish:x.dish}:{})}));const mods=mx.map(x=>x.n).concat(l.note?['Note: '+l.note]:[]);
+  return{id:l.id,name:m?.name||l.name||'',q:l.q,priceC:rxLineC(l),...(mods.length?{mods}:{}),...(mx.length?{mx}:{}),...(l.note?{note:l.note}:{}),...(m?.station?{st:m.station}:{}),...(mx.some(x=>x.dish)?{subs:mx.filter(x=>x.dish).map(x=>x.dish)}:{})}}
+function rxSend(hold){const D=dayRec(UI.day);if(!UI.ticket.length)return;if(D.closed)return toast('This day is closed. Reopen it first.');
+  const miss=UI.ticket.map(l=>[l,rxMissing(l)]).find(([,m])=>m.length);if(miss){const m=rxDish(miss[0].id);return toast(`Pick ${miss[1].join(' and ')} for ${m?.name||'that dish'} first.`)}
+  const lines=UI.ticket.map(rxLineOut),sub=lines.reduce((x,l)=>x+l.priceC*l.q,0),now=new Date().toISOString(),type=UI.otype||rxTypes()[0],who=(UI.who||'').trim();
+  if(UI.rxEdit!=null){const o=D.orders.find(x=>x.no===UI.rxEdit);if(!o||o.status==='Done'||o.status==='Cancelled'){UI.rxEdit=null;return toast('That order is closed now, so it can\'t change.')}
+    const sig=ls=>JSON.stringify(ls.map(l=>[l.id,l.q,l.mods||[]]));const stSig=(ls,st)=>sig(ls.filter(l=>(l.st||'')===st));
+    for(const st of Object.keys(o.bump||{}))if(stSig(o.lines,st)!==stSig(lines,st))delete o.bump[st];
+    if(sig(o.lines)!==sig(lines)){o.prev=o.lines.map(l=>({name:l.name,q:l.q,mods:l.mods||[]}));o.changedAt=now;if(o.status==='Ready'){o.status='Preparing';delete o.readyAt}}
+    o.lines=lines;o.totalC=sub+Math.round(sub*num(S.tax)/100);o.type=type;o.who=who;if(o.rung&&o.rungC!==o.totalC)o.rung=false;
+    if(hold===false&&o.status==='Held'){o.status='New';o.firedAt=now}
+    log(`Changed order #${o.no}: ${lines.map(l=>l.q+' '+l.name).join(', ')}`);UI.ticket=[];UI.rxEdit=null;UI.who='';UI.heard='';render();toast(`Order #${o.no} updated${o.status==='Held'?'':' on the kitchen screen'}`);return}
+  const no=(D.orders.length?Math.max(...D.orders.map(o=>num(o.no))):0)+1;
+  const o={no,kind:'register',type,lines,totalC:sub+Math.round(sub*num(S.tax)/100),t:now,status:hold?'Held':'New',...(hold?{}:{firedAt:now}),who,rung:false};
+  D.orders.push(o);S.lastType=type;log(`${hold?'Held':'Order'} #${no}: ${lines.map(l=>l.q+' '+l.name).join(', ')}`);UI.ticket=[];UI.heard='';UI.who='';render();
+  toast(hold?`Order #${no} is on hold. Fire it when you're ready.`:`Order #${no} sent to the kitchen`);if(!hold)autoPrint(o)}
+function rxFire(o){if(o.status!=='Held')return;o.status='New';o.firedAt=new Date().toISOString();log(`Fired held order #${o.no}`);autoPrint(o)}
+/* the add-on picker */
+function rxPicker(){const P=UI.rxPick;if(!P)return'';const m=rxDish(P.id);if(!m){UI.rxPick=null;return''}const G=rxGroups(m),sel=P.sel||{};
+  const ok=G.every((g,gi)=>(sel[gi]||[]).length>=num(g.min)),extra=G.reduce((a,g,gi)=>a+(sel[gi]||[]).reduce((b,oi)=>b+num(g.opts[oi]?.priceC),0),0);
+  return `<div class="panel" style="margin:12px 0;border:2px solid var(--blue,#0a5cff)"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(m.name)}</h2><b>${moneyC((num(m.priceC)+extra)*P.q)}</b></div>
+   ${G.map((g,gi)=>{const s=sel[gi]||[],mx=num(g.max);return `<div style="margin-top:12px"><div class="small"><b>${esc(g.name||'Choices')}</b> <span class="mute">${num(g.min)?`pick ${num(g.min)}${mx&&mx!==num(g.min)?` to ${mx}`:''}`:mx?`optional, up to ${mx}`:'optional'}</span>${s.length<num(g.min)?' <span class="pill un">needed</span>':''}</div>
+    <div class="row" style="margin-top:6px">${g.opts.map((o,oi)=>`<button data-act="rxOpt" data-g="${gi}" data-o="${oi}" class="${s.includes(oi)?'pri':''}" style="min-height:48px">${esc(o.n)}${num(o.priceC)?` <span class="small">+${moneyC(o.priceC)}</span>`:''}</button>`).join('')}</div></div>`}).join('')}
+   <div class="row" style="margin-top:12px"><input id="rxNote" placeholder="Note for the kitchen (optional)" value="${esc(P.note||'')}" style="flex:1;min-width:180px" aria-label="Note for the kitchen"></div>
+   <div class="row" style="margin-top:12px"><button data-act="rxPq" data-d="-1" aria-label="One less">−</button><b style="min-width:24px;text-align:center">${P.q}</b><button data-act="rxPq" data-d="1" aria-label="One more">+</button><button class="pri" data-act="rxPickOk" ${ok?'':'disabled'} style="flex:1">${P.k?'Save':'Add to ticket'}</button><button data-act="rxPickNo">Cancel</button></div></div>`}
+function rxOpenPicker(id,k){const m=rxDish(id);if(!m)return;const l=k&&UI.ticket.find(x=>x.k===k),sel={};
+  if(l)for(const x of l.mx||[]){const g=rxGroups(m)[x.g];const oi=g?g.opts.findIndex(o=>o.n===x.n):-1;if(oi>=0)(sel[x.g]=sel[x.g]||[]).push(oi)}
+  UI.rxPick={id,k:l?k:null,q:l?l.q:1,sel,note:l?.note||''}}
+function rxPickOk(){const P=UI.rxPick;if(!P)return;const m=rxDish(P.id);if(!m)return;const G=rxGroups(m),note=($('rxNote')?.value||P.note||'').trim().slice(0,80);
+  const mx=[];G.forEach((g,gi)=>(P.sel[gi]||[]).forEach(oi=>{const o=g.opts[oi];if(o)mx.push({g:gi,n:o.n,priceC:num(o.priceC),...(o.dish?{dish:o.dish}:{})})}));
+  if(P.k){const l=UI.ticket.find(x=>x.k===P.k);if(l){l.mx=mx;l.q=P.q;l.note=note}}else{if(typeof out86Dish==='function'&&out86Dish(P.id)){UI.rxPick=null;return addToTicket(P.id,1)}UI.ticket.push({k:rxK(),id:P.id,q:P.q,mx,note});if(typeof lowStockNote==='function')lowStockNote(P.id)}UI.rxPick=null}
+/* the register's order list: held, open, and not rung in on the POS */
+function rxOrdersPanel(){const D=dayRec(UI.day),os=(D.orders||[]).slice().reverse(),held=os.filter(o=>o.status==='Held'),open=os.filter(rxOpenSt),notRung=os.filter(o=>o.kind==='register'&&!o.rung&&o.status!=='Cancelled'&&o.status!=='Held');
+  const f=UI.rxList||'open',list=f==='held'?held:f==='rung'?notRung:f==='all'?os:open;
+  const row=o=>`<tr><td><b>#${o.no}</b> <span class="small mute">${esc([o.type,o.who].filter(Boolean).join(' · '))}</span><div class="small mute">${esc(o.lines.map(l=>l.q+' '+l.name).join(', ')).slice(0,120)}</div></td><td><span class="pill ${o.status==='Held'?'un':o.status==='Ready'?'ok':o.status==='Cancelled'?'bad':'no'}">${esc(o.status==='Held'?'On hold':o.status==='Done'?'Picked up':o.status)}</span>${o.changedAt?' <span class="pill un">Changed</span>':''}</td><td class="n">${moneyC(o.totalC)}</td>
+   <td class="n"><div class="row" style="justify-content:flex-end">${o.status==='Held'?`<button class="pri" data-act="rxFire" data-no="${o.no}">Fire</button>`:''}${o.status!=='Done'&&o.status!=='Cancelled'?`<button data-act="rxEdit" data-no="${o.no}">Edit</button>`:''}${o.kind==='register'&&o.status!=='Cancelled'&&o.status!=='Held'?`<button data-act="rxRung" data-no="${o.no}" class="${o.rung?'':'pri'}" title="Tick once the cashier has rung this order into the POS">${o.rung?'Rung in ✓':'Rung in'}</button>`:''}${o.status==='Held'?`<button class="del" data-act="cancelOrder" data-no="${o.no}">Cancel</button>`:''}</div></td></tr>`;
+  return `<div class="panel" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Today's orders</h2><div class="row">${[['open',`Open (${open.length})`],['held',`On hold (${held.length})`],['rung',`Not rung in (${notRung.length})`],['all','All']].map(([k,t])=>`<button data-act="rxList" data-f="${k}" class="${f===k?'pri':''}">${t}</button>`).join('')}</div></div>
+   ${f==='rung'?'<p class="small mute">Ring each of these into your POS for the total shown, then tick Rung in. This keeps CookAIe and your POS in step.</p>':''}
+   ${list.length?`<div class="scroll" style="margin-top:8px"><table><tbody>${list.slice(0,60).map(row).join('')}</tbody></table></div>`:'<p class="small mute">Nothing here.</p>'}
+   <div class="row" style="margin-top:10px"><button data-act="rxCsv">Download the day's orders (CSV)</button><button data-act="rxMatch">Check against Square sales</button></div>${rxMatchPanel()}</div>`}
+function rxCsvRows(day){const D=S.days[day]||{orders:[]},rows=[['Date','Order','Type','Name or table','Status','Rung in on POS','Fired','Ready','Picked up','Ticket minutes','Item','Qty','Add-ons','Note','Line total','Order total']];
+  for(const o of D.orders||[]){const tm=o.readyAt?rxMinsOf(rxFired(o),o.readyAt):'';(o.lines.length?o.lines:[{}]).forEach((l,i)=>rows.push([day,o.no,o.type||o.source||'',o.who||'',o.status==='Done'?(o.refunded?'Refunded':'Picked up'):o.status,o.kind==='register'?(o.rung?'Yes':'No'):'',rxFired(o)||'',o.readyAt||'',o.doneAt||'',tm,l.name||'',l.q??'',(l.mx||[]).map(x=>x.n).join('; ')||(l.mods||[]).filter(x=>!/^Note: /.test(x)).join('; '),l.note||'',l.priceC!=null?(num(l.priceC)*num(l.q)/100).toFixed(2):'',i===0?(num(o.totalC)/100).toFixed(2):'']))}
+  return rows}
+function rxCsv(){const rows=rxCsvRows(UI.day);if(rows.length<2)return toast('No orders on this day yet');const t=csvOut(rows);saveFile(`cookaie-orders-${UI.day}.csv`,new Blob([t],{type:'text/csv'}),t)}
+/* CookAIe register orders vs the Square sales brought in for the same day */
+function rxMatch(day){const D=S.days[day]||{},ours={},sq={};let sqN=0;
+  for(const o of D.orders||[])if(o.kind==='register'&&o.status==='Done'&&!o.refunded)for(const l of o.lines)if(l.id)ours[l.id]=(ours[l.id]||0)+num(l.q);
+  for(const b of D.imports||[])if(b.orders||/^square\|/.test(b.key||'')){sqN++;for(const[k,v]of Object.entries(b.lines||{}))sq[k]=(sq[k]||0)+num(v)}
+  const ids=[...new Set([...Object.keys(ours),...Object.keys(sq)])];return{sqN,rows:ids.map(id=>({id,name:rxDish(id)?.name||id,ours:ours[id]||0,sq:sq[id]||0})).sort((a,b)=>Math.abs(b.ours-b.sq)-Math.abs(a.ours-a.sq))}}
+function rxMatchPanel(){if(!UI.rxMatch)return'';const M=rxMatch(UI.day);if(!M.sqN)return `<div class="panel soft" style="margin-top:10px"><p class="small" style="margin:0">No Square sales are in CookAIe for ${esc(UI.day)} yet. Bring them in under Settings with Square, then check again.</p></div>`;
+  const off=M.rows.filter(r=>r.ours!==r.sq);return `<div class="panel soft" style="margin-top:10px"><h3 style="margin-top:0">${off.length?`${off.length} dish${off.length>1?'es':''} differ${off.length>1?'':'s'} from Square`:'Everything matches Square'}</h3>
+   <div class="scroll"><table><thead><tr><th>Dish</th><th class="n">CookAIe</th><th class="n">Square</th></tr></thead><tbody>${M.rows.slice(0,40).map(r=>`<tr><td>${esc(r.name)}</td><td class="n">${fmt(r.ours)}</td><td class="n ${r.ours!==r.sq?'bad':''}">${fmt(r.sq)}</td></tr>`).join('')}</tbody></table></div>
+   <p class="small mute">CookAIe counts register orders once they're picked up. A gap usually means an order wasn't rung in, or was rung in twice. Both the register orders and the Square sales count toward stock, so if every order goes through this register, you can skip bringing Square sales in for that day.</p></div>`}
+/* the kitchen screen */
+const rxKst=()=>{const v=LS('cookaie.kst')||'';return v&&rxStations().includes(v)?v:''};
+function rxStLines(o,st){return st?o.lines.filter(l=>(l.st||'')===st):o.lines}
+function rxStNeed(o){return[...new Set(o.lines.map(l=>l.st||'').filter(Boolean))]}
+function rxKitchenOrders(){const D=dayRec(UI.day),st=rxKst();return(D.orders||[]).filter(rxOpenSt).filter(o=>!st||(rxStLines(o,st).length&&!(o.bump||{})[st])).sort((a,b)=>Date.parse(rxFired(a))-Date.parse(rxFired(b)))}
+function rxAllDay(list,st){const c={};for(const o of list)for(const l of rxStLines(o,st)){if(!st&&l.st&&(o.bump||{})[l.st])continue;const k=l.name+((l.mx||[]).length?' ('+l.mx.map(x=>x.n).join(', ')+')':'');c[k]=(c[k]||0)+num(l.q)}return Object.entries(c).sort((a,b)=>b[1]-a[1])}
+function rxBumpSt(o,st){if(!st||!rxOpenSt(o))return;UI.rxLast=(UI.rxLast||[]).concat([{no:o.no,day:UI.day,status:o.status,bump:{...(o.bump||{})}}]).slice(-20);o.bump=o.bump||{};o.bump[st]=new Date().toISOString();if(o.status==='New'){o.status='Preparing';if(!o.startAt)o.startAt=o.bump[st]}
+  if(rxStNeed(o).every(s=>o.bump[s])&&o.status!=='Ready'){o.status='Ready';o.readyAt=o.readyAt||o.bump[st]}}
+function rxRecall(){const L=(UI.rxLast||[]).pop();if(L){const o=(S.days[L.day]?.orders||[]).find(x=>x.no===L.no);if(o){o.status=L.status;o.bump=L.bump;if(o.status!=='Done')delete o.doneAt;if(o.status!=='Ready'&&o.status!=='Done')delete o.readyAt;toast(`Order #${o.no} is back on the screen`);return true}}
+  const D=dayRec(UI.day),last=(D.orders||[]).filter(o=>o.status==='Done'&&!o.refunded).sort((a,b)=>Date.parse(b.doneAt||0)-Date.parse(a.doneAt||0))[0];if(last){last.status='Ready';delete last.doneAt;toast(`Order #${last.no} is back on the screen`);return true}toast('Nothing to bring back');return false}
+function kitchen(){const st=rxKst(),list=rxKitchenOrders(),w=rxWarn(),late=rxLate(),lab={New:'Start',Preparing:'Mark ready',Ready:'Picked up'},used=[...new Set(S.menu.map(m=>m.station).filter(Boolean))],sts=rxStations().filter(s=>used.includes(s)||s===st);
+  const card=(o,i)=>{const mins=rxMinsOf(rxFired(o)),ls=rxStLines(o,st),cls=o.status==='Ready'&&!st?'ok':mins>=late?'bad':mins>=w?'un':'no';
+    return `<div class="panel ${o.status==='Ready'&&!st?'soft':''}" style="${mins>=late&&!(o.status==='Ready'&&!st)?'border:2px solid var(--red)':''}"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${i<9?`<span class="small mute">[${i+1}]</span> `:''}#${o.no}</h3><span class="pill ${cls}">${o.status==='Ready'&&!st?tr('Ready for pickup'):esc(tr(o.status))} · ${mins} min</span></div>
+     <p class="small" style="margin:4px 0 0">${o.type?`<b>${esc(o.type)}</b>`:''}${o.type&&(o.who||o.source)?' · ':''}<span class="mute">${esc([o.who,o.source].filter(Boolean).join(' · '))}</span>${o.changedAt?` <span class="pill un">${tr('Changed')}</span>`:''}</p>
+     <ul style="padding-left:18px;margin:10px 0">${ls.map(l=>{const done=!st&&l.st&&(o.bump||{})[l.st];return `<li style="${done?'opacity:.5':''}"><b>${l.q}×</b> ${esc(l.name)}${!st&&l.st?` <span class="small mute">${esc(l.st)}${done?' ✓':''}</span>`:''}${(l.mx||[]).length?`<div class="small"><b>${esc(l.mx.map(x=>x.n).join(', '))}</b></div>`:(l.mods||[]).filter(x=>!/^Note: /.test(x)).length?`<div class="small mute">${esc(l.mods.filter(x=>!/^Note: /.test(x)).join(', '))}</div>`:''}${l.note?`<div class="small bad">${esc(l.note)}</div>`:''}${(()=>{const m=S.menu.find(x=>x.id===l.id),A=m&&typeof dishAllergens==='function'?dishAllergens(m):[];return A.length?`<div class="small alg">${tr('Contains')}: ${esc(A.join(', '))}</div>`:''})()}</li>`}).join('')}</ul>
+     ${o.changedAt&&o.prev?(()=>{const now=new Set(o.lines.map(l=>l.q+'|'+l.name+'|'+(l.mods||[]).join(','))),gone=o.prev.filter(p=>!now.has(p.q+'|'+p.name+'|'+(p.mods||[]).join(',')));return gone.length?`<p class="small mute" style="margin:0 0 8px">${tr('Was')}: <s>${esc(gone.map(p=>p.q+' '+p.name+((p.mods||[]).length?' ('+p.mods.join(', ')+')':'')).join(', '))}</s></p>`:''})():''}
+     <div class="row">${st?`<button class="pri" data-act="rxBump" data-no="${o.no}" style="flex:1">${tr('Bump')}</button>`:`<button class="pri" data-act="bump" data-no="${o.no}" style="flex:1">${tr(lab[o.status])}</button><button class="del" data-act="cancelOrder" data-no="${o.no}">${tr('Cancel')}</button>`}</div></div>`};
+  const ad=rxAllDay(list,st);
+  return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">${st?esc(st)+': ':tr('Kitchen')+': '}${list.length} ${list.length===1?tr('open order'):tr('open orders')}</h1><div class="row"><button data-act="rxRecall">${tr('Bring back last')}</button>${document.fullscreenEnabled?`<button data-act="rxFull">${document.fullscreenElement?tr('Exit full screen'):tr('Full screen')}</button>`:''}</div></div>
+   <p class="small mute">${tr('Orders from the register show here. Tap to move each one along.')} ${tr('Keys 1 to 9 bump a ticket, U brings the last one back.')}</p>${hfBar()}
+   ${sts.length?`<div class="row" role="group" aria-label="Stations" style="margin-top:8px"><button data-act="rxKst" data-s="" class="${!st?'pri':''}">${tr('All (expo)')}</button>${sts.map(s=>`<button data-act="rxKst" data-s="${esc(s)}" class="${st===s?'pri':''}">${esc(s)}</button>`).join('')}</div>`:''}
+   ${ad.length?`<div class="panel soft" style="margin-top:10px;padding:10px 14px"><span class="small"><b>${tr('All day')}:</b> ${ad.slice(0,12).map(([n,q])=>`${fmt(q)} ${esc(n)}`).join(' · ')}</span></div>`:''}
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px">${list.map(card).join('')||`<p class="mute">${tr('No open orders.')}</p>`}</div>${crewMode()?'':rxKdsSetup()}`}
+function rxKdsSetup(){return `<details style="margin-top:18px" ${UI.rxSetup?'open':''} data-rxd="setup"><summary class="small"><b>Kitchen screen setup</b></summary><div class="panel soft" style="margin-top:8px">
+   <div class="row"><label class="small" style="display:grid;gap:4px">Turn yellow after (minutes)<input type="number" min="1" max="120" data-rxf="kdsWarn" value="${rxWarn()}" style="width:110px"></label><label class="small" style="display:grid;gap:4px">Turn red after (minutes)<input type="number" min="2" max="180" data-rxf="kdsLate" value="${rxLate()}" style="width:110px"></label></div>
+   <label class="small" style="display:grid;gap:4px;margin-top:10px">Stations, separated by commas<input data-rxf="stations" value="${esc(rxStations().join(', '))}"></label>
+   <label class="small" style="display:grid;gap:4px;margin-top:10px">Order types, separated by commas<input data-rxf="orderTypes" value="${esc(rxTypes().join(', '))}"></label>
+   <p class="small mute">Give each dish a station on the Menu tab. Each tablet can show one station: open the kitchen screen on that tablet and tap its station. Expo sees everything.</p>
+   <p class="small mute">To open a tablet straight to this screen, use <b>dea.finux.tech</b> or cook.finux.tech/?screen=kitchen${rxKst()?'&station='+esc(encodeURIComponent(rxKst())):''}.</p></div></details>`}
+/* the register itself */
+function register(){
+  if(!S.menu.length)return `<h1>Register</h1><p>The register sets itself up from your menu. Add your menu from a photo, a PDF, pasted text or a spreadsheet, and the buttons and sections appear here.</p><div class="row"><button class="pri" data-tab="menu">Add my menu</button><button data-act="import">Import a spreadsheet</button></div>`;
+  const D=dayRec(UI.day),sub=rxSub(),tax=Math.round(sub*num(S.tax)/100),voiceOK=!!(window.SpeechRecognition||window.webkitSpeechRecognition),ords=D.orders||[],types=rxTypes(),ot=UI.otype&&types.includes(UI.otype)?UI.otype:(types.includes(S.lastType)?S.lastType:types[0]),E=UI.rxEdit!=null?ords.find(o=>o.no===UI.rxEdit):null,n=UI.ticket.reduce((a,l)=>a+l.q,0),miss=UI.ticket.some(l=>rxMissing(l).length);UI.otype=ot;
+  const notRung=ords.filter(o=>o.kind==='register'&&!o.rung&&o.status!=='Cancelled'&&o.status!=='Held').length;
+  return `<div class="row" style="justify-content:space-between"><div><h1 style="margin:0">Register</h1><p class="small mute" style="margin:2px 0 0">Takes orders and sends them to the kitchen. It works beside your POS, which still takes payment.</p></div><span class="small mute">${ords.length} order${ords.length===1?'':'s'} today · ${moneyC(ords.filter(o=>o.status!=='Cancelled'&&o.status!=='Held').reduce((a,o)=>a+num(o.totalC),0))}${notRung?` · <button data-act="rxList" data-f="rung" class="small">${notRung} not rung in</button>`:''} · <button data-act="gotoPaste">Paste an order</button>${document.fullscreenEnabled?` · <button data-act="rxFull">${document.fullscreenElement?'Exit full screen':'Full screen'}</button>`:''}</span></div>
+   <div class="grid2" style="margin-top:14px"><div>
+    <div class="row" style="margin-bottom:12px">${voiceOK?`<button class="pri" data-act="voice">${UI.listening?'Listening… tap to stop':'Voice order'}</button>`:''}<input id="typed" placeholder="Or type: 2 cheeseburgers and a fries" aria-label="Type an order" style="flex:1;min-width:200px"><button data-act="typedGo">Add</button></div>
+    ${UI.heard?`<p class="note">Heard: “${esc(UI.heard)}”${UI.miss?.length?` · didn't catch: ${esc(UI.miss.join(', '))}`:''}</p>`:voiceOK?'':`<p class="note">Voice ordering isn't available in this browser or view. Typed orders work the same way.</p>`}
+    ${rxPicker()}
+    ${(()=>{const cats=[...new Set(S.menu.map(m=>m.category||'').filter(Boolean))];return cats.length>1?`<div class="row" style="margin-top:12px" role="group" aria-label="Menu sections"><button data-act="regCat" data-c="" class="${!UI.regCat?'pri':''}">All</button>${cats.map(c=>`<button data-act="regCat" data-c="${esc(c)}" class="${UI.regCat===c?'pri':''}">${esc(c)}</button>`).join('')}</div>`:''})()}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px">${S.menu.filter(m=>!UI.regCat||m.category===UI.regCat).map(m=>{const x86=typeof out86Dish==='function'&&out86Dish(m.id);return `<button data-act="addDishT" data-id="${esc(m.id)}" class="${x86?'x86':''}" style="min-height:84px;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:12px"><span>${esc(m.name)}</span><span class="small mute">${x86?'86 · ':''}${moneyC(m.priceC)}${rxGroups(m).length?' · choices':''}</span></button>`}).join('')}</div>
+   </div><div class="panel">
+    <h2 style="margin-top:0">${E?`Editing order #${E.no}`:'Ticket'}</h2>
+    <div class="row" role="group" aria-label="Order type" style="margin-bottom:10px">${types.map(t=>`<button data-act="rxType" data-t="${esc(t)}" class="${ot===t?'pri':''}">${esc(t)}</button>`).join('')}</div>
+    ${UI.ticket.length?`<table><tbody>${UI.ticket.map(l=>{const m=rxDish(l.id),ms=rxMissing(l);return `<tr><td>${esc(m?.name||l.name||'')}${(l.mx||[]).length?`<div class="small mute">${esc(l.mx.map(x=>x.n+(num(x.priceC)?' +'+moneyC(x.priceC):'')).join(', '))}</div>`:''}${l.note?`<div class="small bad">${esc(l.note)}</div>`:''}${ms.length?`<div class="small"><span class="pill un">Pick ${esc(ms.join(', '))}</span></div>`:''}${rxGroups(m).length||l.note!=null?`<div><button class="small" data-act="rxChange" data-k="${esc(l.k)}">${rxGroups(m).length?'Choices and note':'Note'}</button></div>`:''}</td><td class="n"><div class="row" style="flex-wrap:nowrap;justify-content:flex-end"><button data-act="tq" data-k="${esc(l.k)}" data-d="-1" aria-label="One less">−</button><b style="min-width:24px;text-align:center">${l.q}</b><button data-act="tq" data-k="${esc(l.k)}" data-d="1" aria-label="One more">+</button></div></td><td class="n">${moneyC(rxLineC(l)*l.q)}</td></tr>`}).join('')}</tbody></table>`:'<p class="mute">Tap dishes, say an order, or type one.</p>'}
+    <div class="row" style="justify-content:space-between;margin-top:10px"><span class="mute">Subtotal</span><b>${moneyC(sub)}</b></div>
+    <div class="row" style="justify-content:space-between"><label for="taxIn" class="mute">Tax %</label><input id="taxIn" type="number" min="0" step="0.01" value="${esc(S.tax||0)}" style="width:90px"></div>
+    <div class="row" style="justify-content:space-between;margin:6px 0 12px"><span style="font-weight:800;font-size:20px">Total</span><span style="font-weight:800;font-size:28px">${moneyC(sub+tax)}</span></div>
+    <div class="row" style="margin-bottom:10px"><input id="who" placeholder="Name or table (optional)" aria-label="Name or table" value="${esc(UI.who||'')}" style="flex:1"></div>
+    <div class="row">${E?`<button class="pri" data-act="sendOrder" ${UI.ticket.length&&!miss?'':'disabled'} style="flex:1">${E.status==='Held'?'Save and fire':'Save changes'}</button>${E.status==='Held'?`<button data-act="rxHold" ${UI.ticket.length&&!miss?'':'disabled'}>Save, keep on hold</button>`:''}<button data-act="rxEditStop">Stop editing</button>`:`<button class="pri" data-act="sendOrder" ${UI.ticket.length&&!miss?'':'disabled'} style="flex:1">Send to kitchen</button><button data-act="rxHold" ${UI.ticket.length&&!miss?'':'disabled'}>Hold</button><button data-act="clearTicket" ${UI.ticket.length?'':'disabled'}>Clear</button>`}</div>
+    <p class="small mute" style="margin-top:10px">Ring the total into your POS or card reader, then tick Rung in on the order below. An order counts as a sale, and takes stock off, once the kitchen marks it picked up.</p>
+   </div></div>${rxOrdersPanel()}${registerPrint()}${UI.ticket.length?`<div class="mobbar"><span><b>${n} item${n>1?'s':''}</b> · ${moneyC(sub+tax)}</span><button class="pri" data-act="sendOrder" ${miss?'disabled':''}>${E?'Save':'Send to kitchen'}</button></div>`:''}`;
+}
+/* menu: station and add-on groups for each dish */
+function rxMenuBits(m){const G=Array.isArray(m.mods)?m.mods:[],open=(UI.rxOpenD||[]).includes(m.id);
+  return `<details style="margin-top:8px" ${open?'open':''} data-rxd="${esc(m.id)}"><summary class="small"><b>Station and choices</b> <span class="mute">${esc([m.station||'',G.length?G.length+' choice group'+(G.length>1?'s':''):''].filter(Boolean).join(' · ')||'none yet')}</span></summary><div style="margin-top:8px">
+   <div class="row"><label class="small mute" for="st-${esc(m.id)}">Kitchen station</label><select id="st-${esc(m.id)}" data-rxf="station" data-id="${esc(m.id)}"><option value="">None</option>${[...new Set(rxStations().concat(m.station?[m.station]:[]))].map(s=>`<option ${m.station===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
+   ${G.map((g,gi)=>`<div class="panel soft" style="margin-top:8px;padding:10px"><div class="row"><input data-rxf="gname" data-id="${esc(m.id)}" data-g="${gi}" value="${esc(g.name||'')}" placeholder="Group name, like Toppings or Side" aria-label="Choice group name" style="flex:1;min-width:160px"><label class="small mute">Pick at least</label><input type="number" min="0" max="20" data-rxf="gmin" data-id="${esc(m.id)}" data-g="${gi}" value="${num(g.min)}" style="width:70px" aria-label="Pick at least"><label class="small mute">up to</label><input type="number" min="0" max="20" data-rxf="gmax" data-id="${esc(m.id)}" data-g="${gi}" value="${num(g.max)}" style="width:70px" aria-label="Pick up to"><button class="del" data-act="rxGrpDel" data-id="${esc(m.id)}" data-g="${gi}">Remove</button></div>
+    <textarea data-rxf="gopts" data-id="${esc(m.id)}" data-g="${gi}" rows="2" style="width:100%;margin-top:6px" placeholder="No onion, Add cheese +1.00, Bacon +1.50" aria-label="Choices">${esc(rxOptsText(g))}</textarea>${(g.opts||[]).some(o=>o.dish)?`<p class="small mute" style="margin:4px 0 0">Takes stock like the dish: ${esc(g.opts.filter(o=>o.dish).map(o=>o.n).join(', '))}</p>`:''}</div>`).join('')}
+   <div class="row" style="margin-top:8px"><button data-act="rxGrpAdd" data-id="${esc(m.id)}">Add a choice group</button></div>
+   <p class="small mute">Separate choices with commas and add a price with +, like Add cheese +1.00. Up to 0 means no limit. For a combo, add a group like Side with Fries, Onion rings and pick at least 1: a choice named like one of your dishes takes that dish's stock.</p></div></details>`}
+/* speed of service, on Reports */
+function rxSpeed(){if(!planHas('register'))return'';const late=rxLate(),days=[];for(let i=6;i>=0;i--)days.push(addD(UI.day,-i));
+  const os=d=>(S.days[d]?.orders||[]).filter(o=>o.status!=='Cancelled'&&o.status!=='Held'&&o.readyAt&&rxFired(o));
+  const tm=o=>rxMinsOf(rxFired(o),o.readyAt),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,T=os(UI.day),W=days.flatMap(os);
+  if(!W.length)return `<div class="panel" style="margin-top:16px"><h2 style="margin-top:0">Ticket times</h2><p class="small mute">Once the kitchen marks orders ready, you'll see how long tickets take here, by hour and by station.</p></div>`;
+  const hrs={};for(const o of T){const h=new Date(rxFired(o)).getHours();(hrs[h]=hrs[h]||[]).push(tm(o))}
+  const stT={};for(const o of W)for(const[s,t]of Object.entries(o.bump||{}))(stT[s]=stT[s]||[]).push(rxMinsOf(rxFired(o),t));
+  const hl=h=>{const d=new Date();d.setHours(+h,0,0,0);return d.toLocaleTimeString([],{hour:'numeric'})};
+  const f1=x=>x==null?'–':x.toFixed(1)+' min',lateP=a=>a.length?Math.round(a.filter(o=>tm(o)>=late).length/a.length*100)+'%':'–';
+  return `<div class="panel" style="margin-top:16px"><h2 style="margin-top:0">Ticket times</h2><div class="figs"><div class="fig key"><span class="small mute">Average, ${esc(UI.day)}</span><b>${f1(avg(T.map(tm)))}</b></div><div class="fig"><span class="small mute">Average, last 7 days</span><b>${f1(avg(W.map(tm)))}</b></div><div class="fig"><span class="small mute">Over ${late} min, ${esc(UI.day)}</span><b>${lateP(T)}</b></div><div class="fig"><span class="small mute">Tickets, ${esc(UI.day)}</span><b>${T.length}</b></div></div>
+   ${Object.keys(hrs).length?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Hour</th><th class="n">Tickets</th><th class="n">Average</th><th class="n">Slowest</th></tr></thead><tbody>${Object.entries(hrs).sort((a,b)=>a[0]-b[0]).map(([h,a])=>`<tr><td>${esc(hl(h))}</td><td class="n">${a.length}</td><td class="n ${avg(a)>=late?'bad':''}">${f1(avg(a))}</td><td class="n">${Math.max(...a)} min</td></tr>`).join('')}</tbody></table></div>`:''}
+   ${Object.keys(stT).length?`<h3>By station, last 7 days</h3><div class="scroll"><table><tbody>${Object.entries(stT).map(([s,a])=>`<tr><td>${esc(s)}</td><td class="n">${a.length} tickets</td><td class="n">${f1(avg(a))}</td></tr>`).join('')}</tbody></table></div>`:''}
+   <p class="small mute">A ticket's time runs from when it was sent to the kitchen until it was marked ready.</p></div>`}
+function rxExtra(){return UI.tab==='reports'&&S.account?rxSpeed():''}
+/* actions */
+async function rxAct(a,d){const D=dayRec(UI.day),O=()=>D.orders.find(x=>x.no===+d.no);
+  if(a==='rxOpt'){const P=UI.rxPick;if(!P)return true;const m=rxDish(P.id),g=rxGroups(m)[+d.g];if(!g)return true;const s=P.sel[+d.g]=P.sel[+d.g]||[],oi=+d.o,mx=num(g.max);P.note=$('rxNote')?.value??P.note;
+    if(s.includes(oi))s.splice(s.indexOf(oi),1);else if(mx===1){s.length=0;s.push(oi)}else if(!mx||s.length<mx)s.push(oi);else toast(`Up to ${mx} for ${g.name||'this group'}`);render();return true}
+  if(a==='rxPq'){const P=UI.rxPick;if(P){P.note=$('rxNote')?.value??P.note;P.q=Math.max(1,Math.min(99,P.q+(+d.d)))}render();return true}
+  if(a==='rxPickOk'){rxPickOk();render();return true}
+  if(a==='rxPickNo'){UI.rxPick=null;render();return true}
+  if(a==='rxChange'){const l=UI.ticket.find(x=>x.k===d.k);if(l){rxOpenPicker(l.id,l.k);render();scrollTo({top:0,behavior:'smooth'})}return true}
+  if(a==='rxType'){UI.otype=d.t;render();return true}
+  if(a==='rxHold'){rxSend(true);return true}
+  if(a==='rxFire'){const o=O();if(o){rxFire(o);render();toast(`Order #${o.no} fired to the kitchen`)}return true}
+  if(a==='rxEdit'){const o=O();if(!o||o.status==='Done'||o.status==='Cancelled')return true;if(UI.ticket.length&&UI.rxEdit!==o.no&&!await ask('Set this ticket aside?',`The dishes on the ticket now are cleared so you can edit order #${o.no}.`))return true;
+    UI.ticket=o.lines.filter(l=>rxDish(l.id)).map(l=>({k:rxK(),id:l.id,q:l.q,mx:(l.mx||[]).map(x=>({...x})),note:l.note||''}));if(UI.ticket.length<o.lines.length)toast('Dishes that are no longer on the menu were left off.');UI.rxEdit=o.no;UI.otype=o.type||UI.otype;UI.who=o.who||'';UI.rxPick=null;render();scrollTo({top:0,behavior:'smooth'});return true}
+  if(a==='rxEditStop'){UI.rxEdit=null;UI.ticket=[];UI.who='';render();return true}
+  if(a==='rxRung'){const o=O();if(o){o.rung=!o.rung;if(o.rung){o.rungAt=new Date().toISOString();o.rungC=o.totalC}else delete o.rungAt;render()}return true}
+  if(a==='rxList'){UI.rxList=d.f;render();return true}
+  if(a==='rxCsv'){rxCsv();return true}
+  if(a==='rxMatch'){UI.rxMatch=!UI.rxMatch;render();return true}
+  if(a==='rxKst'){LS('cookaie.kst',d.s||'');render();return true}
+  if(a==='rxBump'){const o=O();if(o){rxBumpSt(o,rxKst());render()}return true}
+  if(a==='rxRecall'){rxRecall();render();return true}
+  if(a==='rxFull'){try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){toast('Full screen is not available here')}render();return true}
+  if(a==='rxGrpAdd'){const m=rxDish(d.id);if(m){m.mods=Array.isArray(m.mods)?m.mods:[];m.mods.push({name:'',min:0,max:0,opts:[]});UI.rxOpenD=[...new Set((UI.rxOpenD||[]).concat([m.id]))];render()}return true}
+  if(a==='rxGrpDel'){const m=rxDish(d.id);if(m&&Array.isArray(m.mods)){const g=m.mods[+d.g];if(g&&((g.opts||[]).length===0||await ask(`Remove ${g.name||'this group'}?`,'Orders already sent keep their choices.'))){m.mods.splice(+d.g,1);log(`Removed a choice group from ${m.name}`);render()}}return true}
+  return false}
+function rxChange(t){const d=t.dataset;if(!d||!d.rxf)return false;const f=d.rxf,v=t.value;
+  if(f==='kdsWarn'||f==='kdsLate'){S[f]=Math.max(1,Math.min(180,Math.round(num(v))));save();render();return true}
+  if(f==='stations'||f==='orderTypes'){const a=[...new Set(String(v).split(',').map(x=>x.trim().slice(0,24)).filter(Boolean))].slice(0,12);S[f]=a.length?a:null;if(f==='stations'&&rxKst()==='')LS('cookaie.kst','');save();render();return true}
+  const m=rxDish(d.id);if(!m)return true;
+  if(f==='station'){m.station=v||'';if(!v)delete m.station;save();return true}
+  const g=(m.mods||[])[+d.g];if(!g)return true;
+  if(f==='gname')g.name=v.trim().slice(0,30);else if(f==='gmin')g.min=Math.max(0,Math.min(20,Math.round(num(v))));else if(f==='gmax')g.max=Math.max(0,Math.min(20,Math.round(num(v))));else if(f==='gopts')g.opts=rxParseOpts(v);
+  if(num(g.max)&&num(g.min)>num(g.max))g.max=g.min;save();if(f==='gopts'||f==='gmin'||f==='gmax')render();return true}
+/* opening a tablet straight to the register or kitchen: cook.finux.tech/?screen=kitchen&station=Grill */
+function rxScreenParam(){try{const q=new URLSearchParams(location.search),s=q.get('screen'),st=q.get('station');if(s==='register'||s==='kitchen')UI.tab=s;if(st!=null&&s==='kitchen')LS('cookaie.kst',rxStations().includes(st)?st:'');if(s)history.replaceState(null,'',location.pathname+location.hash)}catch(e){}}
+if(typeof document!=='undefined'&&document.addEventListener&&!window.__rxBound){window.__rxBound=true;
+  document.addEventListener('change',e=>{const t=e.target;if(t?.dataset?.rxf){e.stopImmediatePropagation();rxChange(t)}},true);
+  document.addEventListener('toggle',e=>{const t=e.target,k=t?.dataset?.rxd;if(!k)return;if(k==='setup'){UI.rxSetup=t.open;return}const s=new Set(UI.rxOpenD||[]);t.open?s.add(k):s.delete(k);UI.rxOpenD=[...s]},true);
+  document.addEventListener('input',e=>{if(e.target?.id==='rxNote'&&UI.rxPick)UI.rxPick.note=e.target.value});
+  document.addEventListener('keydown',e=>{if(UI.tab!=='kitchen'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target?.matches?.('input,textarea,select')||document.querySelector('dialog[open]'))return;
+    if(/^[1-9]$/.test(e.key)){const o=rxKitchenOrders()[+e.key-1];if(!o)return;e.preventDefault();const st=rxKst();if(st)rxBumpSt(o,st);else rxSet(o,rxNext(o));render()}
+    else if(e.key==='u'||e.key==='U'){e.preventDefault();rxRecall();render()}})}
+
+function rxCleanMods(G){return G.slice(0,12).map(g=>({name:String(g.name||'').slice(0,30),min:Math.max(0,Math.min(20,Math.round(num(g.min)))),max:Math.max(0,Math.min(20,Math.round(num(g.max)))),opts:(g.opts||[]).slice(0,40).map(o=>({n:String(o.n||'').slice(0,40),priceC:Math.max(0,Math.round(num(o.priceC)))})).filter(o=>o.n)})).filter(g=>g.opts.length)}
+{const X={'Changed':'Cambiado','Was':'Antes','Bump':'Listo','Bring back last':'Regresar la última','All (expo)':'Todo (expo)','All day':'Pendiente','open order':'orden abierta','open orders':'órdenes abiertas','Full screen':'Pantalla completa','Exit full screen':'Salir de pantalla completa','Keys 1 to 9 bump a ticket, U brings the last one back.':'Las teclas 1 a 9 marcan una orden, la U regresa la última.','Ready for pickup':'Lista para recoger','New':'Nueva','Preparing':'Preparando','Ready':'Lista','Start':'Empezar','Mark ready':'Marcar lista','Picked up':'Recogida','Cancel':'Cancelar','No open orders.':'No hay órdenes abiertas.','Orders from the register show here. Tap to move each one along.':'Las órdenes de la caja salen aquí. Toca para avanzar cada una.'};for(const[k,v]of Object.entries(X))if(!(k in ES))ES[k]=v}
+rxScreenParam();
 sendSignup();setInterval(()=>{if(S.account&&!S.account.sent)sendSignup();const ch=prepTick();const typing=document.activeElement?.matches?.('input,textarea,select')||document.querySelector('dialog[open]');if((UI.tab==='prep'||UI.tab==='kitchen')&&!typing)render();else if(ch)save()},15000);
 render();
 syncStart();

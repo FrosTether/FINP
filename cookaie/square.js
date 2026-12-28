@@ -160,8 +160,17 @@ export async function squareApi(env, url, path, b, row) {
 
   if (path === "menu") {
     const objs = []; let cursor = null, pages = 0;
-    do { const j = await sq(env, token, "GET", "/v2/catalog/list?types=ITEM,CATEGORY" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "")); objs.push(...(j.objects || [])); cursor = j.cursor; } while (cursor && ++pages < 20);
+    do { const j = await sq(env, token, "GET", "/v2/catalog/list?types=ITEM,CATEGORY,MODIFIER_LIST" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "")); objs.push(...(j.objects || [])); cursor = j.cursor; } while (cursor && ++pages < 20);
     const cats = Object.fromEntries(objs.filter(o => o.type === "CATEGORY").map(o => [o.id, o.category_data?.name || ""]));
+    const mlists = Object.fromEntries(objs.filter(o => o.type === "MODIFIER_LIST" && !o.is_deleted).map(o => [o.id, o.modifier_list_data || {}]));
+    // a dish's choice groups (Square modifier lists): min picks, max picks (0 = no limit), options with prices in cents
+    const modsOf = d => (d.modifier_list_info || []).filter(i => i.enabled !== false && mlists[i.modifier_list_id]).slice(0, 12).map(i => {
+      const L = mlists[i.modifier_list_id], single = L.selection_type === "SINGLE";
+      const min = Number(i.min_selected_modifiers) > 0 ? Number(i.min_selected_modifiers) : 0;
+      const max = Number(i.max_selected_modifiers) > 0 ? Number(i.max_selected_modifiers) : (single ? 1 : 0);
+      const opts = (L.modifiers || []).filter(m => !m.is_deleted && m.modifier_data?.name).slice(0, 40).map(m => ({ n: String(m.modifier_data.name).slice(0, 40), priceC: Number(m.modifier_data.price_money?.amount) || 0 }));
+      return { name: String(L.name || "Choices").slice(0, 30), min: Math.min(min, 20), max: Math.min(Math.max(max, max ? min : 0), 20), opts };
+    }).filter(g => g.opts.length);
     const dishes = [];
     for (const o of objs) {
       if (o.type !== "ITEM" || o.is_deleted || o.item_data?.is_archived) continue;
@@ -169,7 +178,7 @@ export async function squareApi(env, url, path, b, row) {
       const list = vars.length ? vars : [{ id: o.id, item_variation_data: {} }];
       for (const v of list) {
         const vd = v.item_variation_data || {}, many = list.length > 1 && vd.name && !/^regular$/i.test(vd.name);
-        dishes.push({ name: (d.name || "") + (many ? " (" + vd.name + ")" : ""), priceC: vd.price_money?.amount ?? null, category: cats[catId] || "", squareId: v.id });
+        dishes.push({ name: (d.name || "") + (many ? " (" + vd.name + ")" : ""), priceC: vd.price_money?.amount ?? null, category: cats[catId] || "", squareId: v.id, mods: modsOf(d) });
       }
     }
     return json({ dishes: dishes.filter(x => x.name).slice(0, 1000) });
